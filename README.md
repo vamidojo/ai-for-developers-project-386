@@ -10,10 +10,55 @@
 
 ## Стек
 
-- TypeSpec — описание контракта API.
-- OpenAPI — генерируемая спецификация API.
-- Клиентский SDK — генерируется из OpenAPI для frontend.
-- Остальной технологический стек будет определён на этапе проектирования.
+### Frontend
+
+- React
+- TypeScript
+- Vite
+- Mantine UI, Mantine Dates, Mantine Form
+- React Router
+- TanStack Query
+- npm
+
+### Backend
+
+- Python 3.13
+- FastAPI
+- Pydantic v2
+- Uvicorn
+- uv
+- In-Memory Storage
+
+### API и генерация кода
+
+- TypeSpec — описание API-контракта.
+- OpenAPI 3.0 — генерируемая спецификация API.
+- OpenAPI Generator (`typescript-fetch`) — генерация клиентского SDK.
+- OpenAPI Generator (`python-fastapi`) — генерация серверных моделей и маршрутов при подтверждённой совместимости. В противном случае backend реализуется по контракту и проверяется тестами.
+
+### Тестирование
+
+- pytest
+- HTTPX
+- Schemathesis
+- Vitest
+- Playwright
+
+### Инфраструктура
+
+- Docker
+- GitHub Actions
+- Google Cloud Run
+
+### Архитектурные принципы
+
+- Contract-First Development
+- Single Source of Truth (TypeSpec)
+- Modular Monolith
+- Layered Architecture
+- Separation of Concerns
+
+При использовании In-Memory Storage необходимо обеспечить работу в одном процессе и одном экземпляре приложения, чтобы исключить пересекающиеся бронирования. Если облачное развёртывание не позволяет гарантировать это ограничение, потребуется общее хранилище с атомарным бронированием.
 
 ## Установка
 
@@ -24,7 +69,7 @@ git clone https://github.com/vamidojo/ai-for-developers-project-386.git
 cd ai-for-developers-project-386
 ```
 
-Команды установки зависимостей, настройки переменных окружения и запуска будут добавлены после выбора технологического стека и реализации приложения.
+Команды установки зависимостей, настройки переменных окружения и запуска будут добавлены после реализации приложения.
 
 ## Использование
 

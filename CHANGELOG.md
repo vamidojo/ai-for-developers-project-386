@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.0](https://github.com/vamidojo/ai-for-developers-project-386/compare/v0.1.0...v0.2.0) (2026-12-14)
+
+
+### Features
+
+* **deploy:** merge Docker and Render setup ([#22](https://github.com/vamidojo/ai-for-developers-project-386/issues/22)) ([1434c39](https://github.com/vamidojo/ai-for-developers-project-386/commit/1434c396655b43f121e730f865fabe121ca47b98))
+* **docker:** add CI container smoke checks ([#22](https://github.com/vamidojo/ai-for-developers-project-386/issues/22)) ([e2be1fa](https://github.com/vamidojo/ai-for-developers-project-386/commit/e2be1fa32a859658986ae5585cc4ce77600568e4))
+* **mcp:** configure Render MCP in Junie ([#22](https://github.com/vamidojo/ai-for-developers-project-386/issues/22)) ([a4eaa4d](https://github.com/vamidojo/ai-for-developers-project-386/commit/a4eaa4db4a472b7d891e22e1fb72812503d84200))
+
 ## 0.1.0 (2026-12-14)
 
 

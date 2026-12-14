@@ -4,7 +4,7 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from backend.api.schemas import BookingConfirmation, BookingRequest
-from backend.application.availability import create_availability
+from backend.application.availability import create_availability, intervals_overlap
 from backend.storage.calendar import BookingRecord, CalendarStore
 
 BERLIN = ZoneInfo("Europe/Berlin")
@@ -41,7 +41,12 @@ def create_booking(
 
         ends_at = request.starts_at + timedelta(minutes=meeting_type.duration_minutes)
         if any(
-            booking.starts_at < ends_at and request.starts_at < booking.ends_at
+            intervals_overlap(
+                booking.starts_at,
+                booking.ends_at,
+                request.starts_at,
+                ends_at,
+            )
             for booking in calendar.list_bookings()
         ):
             raise BookingRuleError(409, "SLOT_TAKEN")

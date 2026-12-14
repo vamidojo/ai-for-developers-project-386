@@ -11,6 +11,15 @@ WORKDAY_END = time(17)
 SLOT_INCREMENT = timedelta(minutes=15)
 
 
+def intervals_overlap(
+    first_starts_at: datetime,
+    first_ends_at: datetime,
+    second_starts_at: datetime,
+    second_ends_at: datetime,
+) -> bool:
+    return first_starts_at < second_ends_at and second_starts_at < first_ends_at
+
+
 def create_availability(
     meeting_type: MeetingType,
     now: datetime,
@@ -49,7 +58,12 @@ def _create_day(
                 ends_at=(start + duration).astimezone(UTC),
             )
             if not any(
-                booking.starts_at < slot.ends_at and slot.starts_at < booking.ends_at
+                intervals_overlap(
+                    booking.starts_at,
+                    booking.ends_at,
+                    slot.starts_at,
+                    slot.ends_at,
+                )
                 for booking in bookings
             ):
                 slots.append(slot)

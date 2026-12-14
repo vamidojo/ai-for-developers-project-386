@@ -1,8 +1,8 @@
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
-from threading import Barrier
-from typing import Any, Protocol
+from threading import Barrier, Lock
+from typing import Any, Protocol, TypeVar
 from uuid import UUID
 
 import pytest
@@ -17,6 +17,25 @@ class HttpResponse(Protocol):
     status_code: int
 
     def json(self) -> Any: ...
+
+
+Result = TypeVar("Result")
+
+
+class SynchronizedCalendarStore(CalendarStore):
+    def __init__(self, meeting_types: list[MeetingType]) -> None:
+        super().__init__(meeting_types)
+        self._entry_barrier = Barrier(2, timeout=5)
+        self._entry_lock = Lock()
+        self._atomic_entries = 0
+
+    def run_atomically(self, operation: Callable[[CalendarStore], Result]) -> Result:
+        with self._entry_lock:
+            self._atomic_entries += 1
+            wait_for_pair = self._atomic_entries <= 2
+        if wait_for_pair:
+            self._entry_barrier.wait()
+        return super().run_atomically(operation)
 
 
 def test_booking_confirmation_uses_server_end_and_hides_guest_name() -> None:
@@ -179,11 +198,10 @@ def test_outside_window_takes_priority_over_existing_conflict() -> None:
 
 def test_concurrent_cross_type_overlap_creates_exactly_one_booking() -> None:
     app = create_app(
-        CalendarStore(_meeting_types()),
+        SynchronizedCalendarStore(_meeting_types()),
         clock=lambda: datetime(2026, 1, 5, 12, 0, tzinfo=UTC),
     )
     clients = [TestClient(app), TestClient(app)]
-    barrier = Barrier(2, timeout=5)
     requests = [
         _booking_request("intro-call", "2026-01-06T08:00:00Z", "Ada"),
         _booking_request("follow-up", "2026-01-06T08:30:00Z", "Grace"),
@@ -193,7 +211,6 @@ def test_concurrent_cross_type_overlap_creates_exactly_one_booking() -> None:
         client: TestClient,
         request_body: dict[str, str],
     ) -> HttpResponse:
-        barrier.wait()
         return client.post("/api/bookings", json=request_body)
 
     with ThreadPoolExecutor(max_workers=2) as executor:
@@ -204,6 +221,22 @@ def test_concurrent_cross_type_overlap_creates_exactly_one_booking() -> None:
     assert sorted(response.status_code for response in responses) == [201, 409]
     conflict = next(response for response in responses if response.status_code == 409)
     assert conflict.json() == {"code": "SLOT_TAKEN"}
+
+    successful_index = next(
+        index for index, response in enumerate(responses) if response.status_code == 201
+    )
+    successful_response = responses[successful_index]
+    successful_request = requests[successful_index]
+    upcoming_response = clients[0].get("/api/owner/upcoming-meetings")
+
+    assert upcoming_response.status_code == 200
+    upcoming_meetings = upcoming_response.json()
+    assert len(upcoming_meetings) == 1
+    assert upcoming_meetings[0]["id"] == successful_response.json()["id"]
+    assert upcoming_meetings[0]["meetingTypeId"] == successful_request["meetingTypeId"]
+    assert upcoming_meetings[0]["guestName"] == successful_request["guestName"]
+    assert upcoming_meetings[0]["startsAt"] == successful_request["startsAt"]
+    assert upcoming_meetings[0]["endsAt"] == successful_response.json()["endsAt"]
 
 
 def _create_client(

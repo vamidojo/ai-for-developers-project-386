@@ -101,12 +101,188 @@ test('показывает типы встреч в порядке ответа 
 
   render(<App />)
 
-  const meetingTypeTitles = await screen.findAllByRole('heading', { level: 2 })
+  const meetingTypeTitles = await screen.findAllByRole('button')
 
   expect(meetingTypeTitles.map((heading) => heading.textContent)).toEqual([
     'Консультация',
     'Планирование',
   ])
+})
+
+test('загружает слоты и показывает выбранное время по Берлину', async () => {
+  window.history.pushState({}, '', '/booking')
+  fetchMock
+    .mockResolvedValueOnce(
+      Response.json([
+        {
+          id: 'intro-call',
+          title: 'Знакомство',
+          description: 'Первая встреча',
+          durationMinutes: 20,
+        },
+      ]),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        meetingTypeId: 'intro-call',
+        timeZone: 'Europe/Berlin',
+        days: [
+          {
+            date: '2026-03-30',
+            slots: [
+              {
+                startsAt: '2026-03-30T07:00:00Z',
+                endsAt: '2026-03-30T07:20:00Z',
+              },
+            ],
+          },
+        ],
+      }),
+    )
+
+  render(<App />)
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Знакомство' }))
+  fireEvent.click(await screen.findByRole('button', { name: '2026-03-30' }))
+  fireEvent.click(await screen.findByRole('button', { name: '09:00–09:20' }))
+
+  expect(
+    screen.getByText('Выбран слот: 09:00–09:20 (Europe/Berlin)'),
+  ).toBeInTheDocument()
+  expect(String(fetchMock.mock.calls[1][0])).toBe(
+    '/api/meeting-types/intro-call/slots',
+  )
+})
+
+test('повторно загружает календарь после ошибки и показывает пустую дату', async () => {
+  window.history.pushState({}, '', '/booking')
+  fetchMock
+    .mockResolvedValueOnce(
+      Response.json([
+        {
+          id: 'intro-call',
+          title: 'Знакомство',
+          description: 'Первая встреча',
+          durationMinutes: 20,
+        },
+      ]),
+    )
+    .mockResolvedValueOnce(
+      Response.json({ code: 'INTERNAL_ERROR' }, { status: 500 }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        meetingTypeId: 'intro-call',
+        timeZone: 'Europe/Berlin',
+        days: [{ date: '2026-03-30', slots: [] }],
+      }),
+    )
+
+  render(<App />)
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Знакомство' }))
+  expect(
+    await screen.findByText('Не удалось загрузить свободные даты.'),
+  ).toBeInTheDocument()
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Повторить загрузку слотов' }),
+  )
+  fireEvent.click(await screen.findByRole('button', { name: '2026-03-30' }))
+
+  expect(
+    await screen.findByText('Нет свободных слотов на эту дату.'),
+  ).toBeInTheDocument()
+  expect(fetchMock).toHaveBeenCalledTimes(3)
+})
+
+test('сбрасывает выбранный слот при смене типа встречи и даты', async () => {
+  window.history.pushState({}, '', '/booking')
+  fetchMock
+    .mockResolvedValueOnce(
+      Response.json([
+        {
+          id: 'intro-call',
+          title: 'Знакомство',
+          description: 'Первая встреча',
+          durationMinutes: 20,
+        },
+        {
+          id: 'follow-up',
+          title: 'Повторная встреча',
+          description: 'Следующая встреча',
+          durationMinutes: 20,
+        },
+      ]),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        meetingTypeId: 'intro-call',
+        timeZone: 'Europe/Berlin',
+        days: [
+          {
+            date: '2026-03-30',
+            slots: [
+              {
+                startsAt: '2026-03-30T07:00:00Z',
+                endsAt: '2026-03-30T07:20:00Z',
+              },
+            ],
+          },
+        ],
+      }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        meetingTypeId: 'follow-up',
+        timeZone: 'Europe/Berlin',
+        days: [
+          {
+            date: '2026-04-01',
+            slots: [
+              {
+                startsAt: '2026-04-01T07:00:00Z',
+                endsAt: '2026-04-01T07:20:00Z',
+              },
+            ],
+          },
+          {
+            date: '2026-04-02',
+            slots: [
+              {
+                startsAt: '2026-04-02T07:00:00Z',
+                endsAt: '2026-04-02T07:20:00Z',
+              },
+            ],
+          },
+        ],
+      }),
+    )
+
+  render(<App />)
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Знакомство' }))
+  fireEvent.click(await screen.findByRole('button', { name: '2026-03-30' }))
+  fireEvent.click(await screen.findByRole('button', { name: '09:00–09:20' }))
+  expect(
+    screen.getByText('Выбран слот: 09:00–09:20 (Europe/Berlin)'),
+  ).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Повторная встреча' }))
+  const firstFollowUpDate = await screen.findByRole('button', {
+    name: '2026-04-01',
+  })
+  expect(firstFollowUpDate).toHaveAttribute('aria-pressed', 'false')
+  expect(
+    screen.queryByText('Выбран слот: 09:00–09:20 (Europe/Berlin)'),
+  ).not.toBeInTheDocument()
+
+  fireEvent.click(firstFollowUpDate)
+  fireEvent.click(await screen.findByRole('button', { name: '09:00–09:20' }))
+  fireEvent.click(screen.getByRole('button', { name: '2026-04-02' }))
+
+  expect(
+    screen.queryByText('Выбран слот: 09:00–09:20 (Europe/Berlin)'),
+  ).not.toBeInTheDocument()
 })
 
 test('создаёт тип встречи на странице владельца и очищает форму', async () => {

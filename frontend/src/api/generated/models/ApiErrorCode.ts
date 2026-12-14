@@ -21,6 +21,7 @@ export const ApiErrorCode = {
     MalformedJson: 'MALFORMED_JSON',
     ValidationFailed: 'VALIDATION_FAILED',
     MeetingTypeIdTaken: 'MEETING_TYPE_ID_TAKEN',
+    MeetingTypeNotFound: 'MEETING_TYPE_NOT_FOUND',
     InternalError: 'INTERNAL_ERROR',
 } as const;
 export type ApiErrorCode = typeof ApiErrorCode[keyof typeof ApiErrorCode];

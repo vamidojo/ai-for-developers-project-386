@@ -18,6 +18,11 @@ import {
     HealthStatusFromJSON,
     HealthStatusToJSON,
 } from '../models/HealthStatus';
+import {
+    type MeetingType,
+    MeetingTypeFromJSON,
+    MeetingTypeToJSON,
+} from '../models/MeetingType';
 
 /**
  * 
@@ -58,6 +63,43 @@ export class DefaultApi extends runtime.BaseAPI {
      */
     async getHealth(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<HealthStatus> {
         const response = await this.getHealthRaw(initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for getMeetingTypes without sending the request
+     */
+    async getMeetingTypesRequestOpts(): Promise<runtime.RequestOpts> {
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/meeting-types`;
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Список типов встреч в порядке создания.
+     */
+    async getMeetingTypesRaw(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<MeetingType>>> {
+        const requestOptions = await this.getMeetingTypesRequestOpts();
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(MeetingTypeFromJSON));
+    }
+
+    /**
+     * Список типов встреч в порядке создания.
+     */
+    async getMeetingTypes(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<MeetingType>> {
+        const response = await this.getMeetingTypesRaw(initOverrides);
         return await response.value();
     }
 

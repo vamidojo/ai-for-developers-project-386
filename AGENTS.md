@@ -26,7 +26,7 @@
 
 ## Правила проекта
 
-- Источник истины для API — `api/main.tsp`. Не редактируйте вручную `api/generated/openapi.yaml` и `frontend/src/api/generated/`; после изменения контракта запустите `mise run gen` и включите полученные изменения в тот же набор изменений. `mise run check` выполняет `gen:check`.
+- Источник истины для API — `api/main.tsp`. `mise run gen` генерирует `api/generated/openapi.yaml` через TypeSpec и TypeScript SDK (`typescript-fetch`) в `frontend/src/api/generated/` из OpenAPI; версии генераторов закреплены lock-файлами. Не редактируйте эти артефакты вручную: после изменения контракта запускайте `mise run gen` и включайте оба пути в тот же набор изменений. `mise run check` выполняет `gen:check`, повторно генерирует артефакты и проверяет отсутствие расхождений; CI запускает эту проверку.
 - Backend реализуется вручную по контракту; соответствие проверяется тестами Schemathesis (см. [ADR 0001](docs/adr/0001-hand-written-backend-against-contract.md)).
 - Используйте формат [Conventional Commits](https://www.conventionalcommits.org/), например `feat: add health endpoint` или `fix(api)!: change response contract`. Формат сообщения проверяет git-хук `commit-msg`. Каждый коммит реализации должен содержать номер соответствующего GitHub Issue, например `feat(booking): implement slot reservation (#12)`.
 - Не изменяйте и не переименовывайте `.github/workflows/hexlet-check.yml`.

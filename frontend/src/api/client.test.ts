@@ -20,6 +20,22 @@ test('получает статус приложения через сгенер
   expect(String(fetchMock.mock.calls[0][0])).toBe('/api/health')
 })
 
+test('получает каталог типов встреч через сгенерированный API-клиент', async () => {
+  const meetingTypes = [
+    {
+      id: 'consultation',
+      title: 'Консультация',
+      description: 'Обсуждение задачи',
+      durationMinutes: 30,
+    },
+  ]
+  fetchMock.mockResolvedValue(Response.json(meetingTypes))
+
+  await expect(api.getMeetingTypes()).resolves.toEqual(meetingTypes)
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  expect(String(fetchMock.mock.calls[0][0])).toBe('/api/meeting-types')
+})
+
 test('передаёт ошибку при недоступности health endpoint', async () => {
   fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
 

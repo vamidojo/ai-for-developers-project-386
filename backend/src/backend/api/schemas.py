@@ -32,14 +32,11 @@ class MeetingType(BaseModel):
     @field_validator("title", "description", mode="before")
     @classmethod
     def require_non_whitespace_text(cls, value: object) -> object:
-        if isinstance(value, str) and not value.strip(ECMASCRIPT_TRIM_CHARACTERS):
-            raise ValueError("Text must contain a non-whitespace character")
+        if isinstance(value, str):
+            value = value.strip(ECMASCRIPT_TRIM_CHARACTERS)
+            if not value:
+                raise ValueError("Text must contain a non-whitespace character")
         return value
-
-    @field_validator("title", "description")
-    @classmethod
-    def strip_text(cls, value: str) -> str:
-        return value.strip(ECMASCRIPT_TRIM_CHARACTERS)
 
 
 class AvailabilitySlot(BaseModel):

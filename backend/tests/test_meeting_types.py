@@ -76,6 +76,28 @@ def test_meeting_type_creation_trims_text_and_adds_to_catalog() -> None:
     assert client.get("/api/meeting-types").json() == [expected_meeting_type]
 
 
+@pytest.mark.parametrize(
+    ("field", "text"),
+    [
+        ("title", "x" * 120),
+        ("description", "x" * 1000),
+    ],
+)
+def test_meeting_type_length_limits_apply_after_trimming(field: str, text: str) -> None:
+    request_body = {
+        "id": "intro-call",
+        "title": "Знакомство",
+        "description": "Первая встреча",
+        "durationMinutes": 30,
+    }
+    request_body[field] = f"  {text}  "
+
+    response = TestClient(create_app()).post("/api/meeting-types", json=request_body)
+
+    assert response.status_code == 201
+    assert response.json()[field] == text
+
+
 def test_created_meeting_types_are_listed_in_creation_order() -> None:
     client = TestClient(create_app())
     for meeting_type in [

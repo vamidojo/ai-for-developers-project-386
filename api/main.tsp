@@ -20,15 +20,41 @@ model MeetingType {
 
   @minLength(1)
   @maxLength(120)
+  @pattern(".*\\S.*")
   title: string;
 
   @minLength(1)
   @maxLength(1000)
+  @pattern(".*\\S.*")
   description: string;
 
   @minValue(1)
   @maxValue(480)
   durationMinutes: int32;
+}
+
+enum ApiErrorCode {
+  MALFORMED_JSON,
+  VALIDATION_FAILED,
+  MEETING_TYPE_ID_TAKEN,
+  INTERNAL_ERROR,
+}
+
+enum FieldErrorCode {
+  REQUIRED,
+  INVALID_FORMAT,
+  OUT_OF_RANGE,
+  ALREADY_EXISTS,
+}
+
+model FieldError {
+  field: string;
+  code: FieldErrorCode;
+}
+
+model ApiError {
+  code: ApiErrorCode;
+  fieldErrors?: FieldError[];
 }
 
 @doc("Проверка того, что приложение поднято и отвечает.")
@@ -42,3 +68,24 @@ op getHealth(): HealthStatus;
 @get
 @operationId("getMeetingTypes")
 op getMeetingTypes(): MeetingType[];
+
+@doc("Создание типа встречи владельцем.")
+@route("/meeting-types")
+@post
+@operationId("createMeetingType")
+op createMeetingType(@doc("Поля создаваемого типа встречи.") @body body: MeetingType): {
+  @statusCode statusCode: 201;
+  @body body: MeetingType;
+} | {
+  @statusCode statusCode: 400;
+  @body body: ApiError;
+} | {
+  @statusCode statusCode: 409;
+  @body body: ApiError;
+} | {
+  @statusCode statusCode: 422;
+  @body body: ApiError;
+} | {
+  @statusCode statusCode: 500;
+  @body body: ApiError;
+};

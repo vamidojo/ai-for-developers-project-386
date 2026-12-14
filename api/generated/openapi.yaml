@@ -30,8 +30,85 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/MeetingType'
+    post:
+      operationId: createMeetingType
+      description: Создание типа встречи владельцем.
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingType'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Client error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MeetingType'
+        description: Поля создаваемого типа встречи.
 components:
   schemas:
+    ApiError:
+      type: object
+      required:
+        - code
+      properties:
+        code:
+          $ref: '#/components/schemas/ApiErrorCode'
+        fieldErrors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+    ApiErrorCode:
+      type: string
+      enum:
+        - MALFORMED_JSON
+        - VALIDATION_FAILED
+        - MEETING_TYPE_ID_TAKEN
+        - INTERNAL_ERROR
+    FieldError:
+      type: object
+      required:
+        - field
+        - code
+      properties:
+        field:
+          type: string
+        code:
+          $ref: '#/components/schemas/FieldErrorCode'
+    FieldErrorCode:
+      type: string
+      enum:
+        - REQUIRED
+        - INVALID_FORMAT
+        - OUT_OF_RANGE
+        - ALREADY_EXISTS
     HealthStatus:
       type: object
       required:
@@ -58,10 +135,12 @@ components:
           type: string
           minLength: 1
           maxLength: 120
+          pattern: .*\S.*
         description:
           type: string
           minLength: 1
           maxLength: 1000
+          pattern: .*\S.*
         durationMinutes:
           type: integer
           format: int32

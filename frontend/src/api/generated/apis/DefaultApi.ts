@@ -14,6 +14,11 @@
 
 import * as runtime from '../runtime';
 import {
+    type ApiError,
+    ApiErrorFromJSON,
+    ApiErrorToJSON,
+} from '../models/ApiError';
+import {
     type HealthStatus,
     HealthStatusFromJSON,
     HealthStatusToJSON,
@@ -24,10 +29,64 @@ import {
     MeetingTypeToJSON,
 } from '../models/MeetingType';
 
+export interface CreateMeetingTypeRequest {
+    /**
+     * Поля создаваемого типа встречи.
+     */
+    meetingType: MeetingType;
+}
+
 /**
  * 
  */
 export class DefaultApi extends runtime.BaseAPI {
+
+    /**
+     * Creates request options for createMeetingType without sending the request
+     */
+    async createMeetingTypeRequestOpts(requestParameters: CreateMeetingTypeRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['meetingType'] == null) {
+            throw new runtime.RequiredError(
+                'meetingType',
+                'Required parameter "meetingType" was null or undefined when calling createMeetingType().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/meeting-types`;
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: MeetingTypeToJSON(requestParameters['meetingType']),
+        };
+    }
+
+    /**
+     * Создание типа встречи владельцем.
+     */
+    async createMeetingTypeRaw(requestParameters: CreateMeetingTypeRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<MeetingType>> {
+        const requestOptions = await this.createMeetingTypeRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => MeetingTypeFromJSON(jsonValue));
+    }
+
+    /**
+     * Создание типа встречи владельцем.
+     */
+    async createMeetingType(requestParameters: CreateMeetingTypeRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<MeetingType> {
+        const response = await this.createMeetingTypeRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
 
     /**
      * Creates request options for getHealth without sending the request

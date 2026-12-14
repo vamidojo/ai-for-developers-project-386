@@ -24,6 +24,9 @@ test('отображает главную страницу без запроса
     screen.getByText('Сервис помогает записаться на встречу без регистрации.'),
   ).toBeInTheDocument()
   expect(screen.queryByText(/Статус бекенда/)).not.toBeInTheDocument()
+  expect(
+    screen.queryByRole('link', { name: 'Панель владельца' }),
+  ).not.toBeInTheDocument()
   expect(fetchMock).not.toHaveBeenCalled()
 })
 
@@ -104,4 +107,115 @@ test('показывает типы встреч в порядке ответа 
     'Консультация',
     'Планирование',
   ])
+})
+
+test('создаёт тип встречи на странице владельца и очищает форму', async () => {
+  window.history.pushState({}, '', '/owner')
+  fetchMock.mockResolvedValue(
+    Response.json(
+      {
+        id: 'intro-call',
+        title: 'Знакомство',
+        description: 'Первая встреча',
+        durationMinutes: 45,
+      },
+      { status: 201 },
+    ),
+  )
+
+  render(<App />)
+
+  fireEvent.change(screen.getByLabelText('ID'), {
+    target: { value: 'intro-call' },
+  })
+  fireEvent.change(screen.getByLabelText('Название'), {
+    target: { value: '  Знакомство  ' },
+  })
+  fireEvent.change(screen.getByLabelText('Описание'), {
+    target: { value: '  Первая встреча  ' },
+  })
+  fireEvent.change(screen.getByLabelText('Длительность, минут'), {
+    target: { value: '45' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Создать тип встречи' }))
+
+  expect(await screen.findByText('Тип встречи создан.')).toBeInTheDocument()
+  expect(fetchMock).toHaveBeenCalledWith(
+    '/api/meeting-types',
+    expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({
+        id: 'intro-call',
+        title: 'Знакомство',
+        description: 'Первая встреча',
+        durationMinutes: 45,
+      }),
+    }),
+  )
+  expect(screen.getByLabelText('ID')).toHaveValue('')
+  expect(screen.getByLabelText('Название')).toHaveValue('')
+  expect(screen.getByLabelText('Описание')).toHaveValue('')
+  expect(screen.getByLabelText('Длительность, минут')).toHaveValue(null)
+})
+
+test('сохраняет ввод и показывает конфликт повторного ID', async () => {
+  window.history.pushState({}, '', '/owner')
+  fetchMock.mockResolvedValue(
+    Response.json(
+      {
+        code: 'MEETING_TYPE_ID_TAKEN',
+        fieldErrors: [{ field: 'id', code: 'ALREADY_EXISTS' }],
+      },
+      { status: 409 },
+    ),
+  )
+
+  render(<App />)
+
+  fireEvent.change(screen.getByLabelText('ID'), {
+    target: { value: 'intro-call' },
+  })
+  fireEvent.change(screen.getByLabelText('Название'), {
+    target: { value: 'Знакомство' },
+  })
+  fireEvent.change(screen.getByLabelText('Описание'), {
+    target: { value: 'Первая встреча' },
+  })
+  fireEvent.change(screen.getByLabelText('Длительность, минут'), {
+    target: { value: '30' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Создать тип встречи' }))
+
+  expect(await screen.findByText('Этот ID уже занят.')).toBeInTheDocument()
+  expect(screen.getByLabelText('ID')).toHaveValue('intro-call')
+  expect(screen.getByLabelText('Название')).toHaveValue('Знакомство')
+  expect(screen.getByLabelText('Описание')).toHaveValue('Первая встреча')
+  expect(screen.getByLabelText('Длительность, минут')).toHaveValue(30)
+})
+
+test('не отправляет пустое после trim название', async () => {
+  window.history.pushState({}, '', '/owner')
+
+  render(<App />)
+
+  fireEvent.change(screen.getByLabelText('ID'), {
+    target: { value: 'intro-call' },
+  })
+  fireEvent.change(screen.getByLabelText('Название'), {
+    target: { value: '   ' },
+  })
+  fireEvent.change(screen.getByLabelText('Описание'), {
+    target: { value: 'Первая встреча' },
+  })
+  fireEvent.change(screen.getByLabelText('Длительность, минут'), {
+    target: { value: '30' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Создать тип встречи' }))
+
+  expect(
+    await screen.findByText(
+      'Название, описание или длительность не соответствуют ограничениям.',
+    ),
+  ).toBeInTheDocument()
+  expect(fetchMock).not.toHaveBeenCalled()
 })

@@ -1,6 +1,8 @@
+from datetime import date as CalendarDate
+from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator
 
 ECMASCRIPT_TRIM_CHARACTERS = (
     "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005"
@@ -35,3 +37,42 @@ class MeetingType(BaseModel):
     @classmethod
     def strip_text(cls, value: str) -> str:
         return value.strip(ECMASCRIPT_TRIM_CHARACTERS)
+
+
+class AvailabilitySlot(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    starts_at: datetime = Field(alias="startsAt")
+    ends_at: datetime = Field(alias="endsAt")
+
+    @field_validator("starts_at", "ends_at")
+    @classmethod
+    def require_utc(cls, value: datetime) -> datetime:
+        offset = value.utcoffset()
+        if offset is None or offset.total_seconds() != 0:
+            raise ValueError("Availability timestamps must be in UTC")
+        return value
+
+    @field_validator("starts_at", "ends_at")
+    @classmethod
+    def require_whole_seconds(cls, value: datetime) -> datetime:
+        if value.microsecond != 0:
+            raise ValueError("Availability timestamps must have whole-second precision")
+        return value
+
+    @field_serializer("starts_at", "ends_at")
+    def serialize_utc_as_z(self, value: datetime) -> str:
+        return value.isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+class AvailabilityDay(BaseModel):
+    date: CalendarDate
+    slots: list[AvailabilitySlot]
+
+
+class Availability(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    meeting_type_id: str = Field(alias="meetingTypeId")
+    time_zone: Literal["Europe/Berlin"] = Field(alias="timeZone")
+    days: list[AvailabilityDay]

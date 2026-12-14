@@ -37,6 +37,7 @@ enum ApiErrorCode {
   MALFORMED_JSON,
   VALIDATION_FAILED,
   MEETING_TYPE_ID_TAKEN,
+  MEETING_TYPE_NOT_FOUND,
   INTERNAL_ERROR,
 }
 
@@ -55,6 +56,34 @@ model FieldError {
 model ApiError {
   code: ApiErrorCode;
   fieldErrors?: FieldError[];
+}
+
+model AvailabilitySlot {
+  @doc("Начало интервала в UTC.")
+  startsAt: utcDateTime;
+
+  @doc("Конец интервала в UTC.")
+  endsAt: utcDateTime;
+}
+
+model AvailabilityDay {
+  @doc("Локальная календарная дата в Europe/Berlin.")
+  date: plainDate;
+
+  @doc("Свободные интервалы на эту дату.")
+  slots: AvailabilitySlot[];
+}
+
+model Availability {
+  @doc("Идентификатор выбранного типа встречи.")
+  meetingTypeId: string;
+
+  @pattern("^Europe/Berlin$")
+  @doc("Часовой пояс календаря.")
+  timeZone: string;
+
+  @doc("Даты окна бронирования в порядке возрастания.")
+  days: AvailabilityDay[];
 }
 
 @doc("Проверка того, что приложение поднято и отвечает.")
@@ -87,5 +116,27 @@ op createMeetingType(@doc("Поля создаваемого типа встре
   @body body: ApiError;
 } | {
   @statusCode statusCode: 500;
+  @body body: ApiError;
+};
+
+@doc("Доступные даты и слоты для выбранного типа встречи.")
+@route("/meeting-types/{meetingTypeId}/slots")
+@get
+@operationId("getMeetingTypeSlots")
+op getMeetingTypeSlots(
+  @path
+  @doc("Идентификатор типа встречи.")
+  @minLength(1)
+  @maxLength(64)
+  @pattern("^[a-z0-9]+(?:-[a-z0-9]+)*$")
+  meetingTypeId: string,
+): {
+  @statusCode statusCode: 200;
+  @body body: Availability;
+} | {
+  @statusCode statusCode: 404;
+  @body body: ApiError;
+} | {
+  @statusCode statusCode: 422;
   @body body: ApiError;
 };

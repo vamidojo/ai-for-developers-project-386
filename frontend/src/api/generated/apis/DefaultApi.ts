@@ -19,6 +19,11 @@ import {
     ApiErrorToJSON,
 } from '../models/ApiError';
 import {
+    type Availability,
+    AvailabilityFromJSON,
+    AvailabilityToJSON,
+} from '../models/Availability';
+import {
     type HealthStatus,
     HealthStatusFromJSON,
     HealthStatusToJSON,
@@ -34,6 +39,13 @@ export interface CreateMeetingTypeRequest {
      * Поля создаваемого типа встречи.
      */
     meetingType: MeetingType;
+}
+
+export interface GetMeetingTypeSlotsRequest {
+    /**
+     * Идентификатор типа встречи.
+     */
+    meetingTypeId: string;
 }
 
 /**
@@ -122,6 +134,51 @@ export class DefaultApi extends runtime.BaseAPI {
      */
     async getHealth(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<HealthStatus> {
         const response = await this.getHealthRaw(initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for getMeetingTypeSlots without sending the request
+     */
+    async getMeetingTypeSlotsRequestOpts(requestParameters: GetMeetingTypeSlotsRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['meetingTypeId'] == null) {
+            throw new runtime.RequiredError(
+                'meetingTypeId',
+                'Required parameter "meetingTypeId" was null or undefined when calling getMeetingTypeSlots().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/meeting-types/{meetingTypeId}/slots`;
+        urlPath = urlPath.replace('{meetingTypeId}', encodeURIComponent(String(requestParameters['meetingTypeId'])));
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Доступные даты и слоты для выбранного типа встречи.
+     */
+    async getMeetingTypeSlotsRaw(requestParameters: GetMeetingTypeSlotsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Availability>> {
+        const requestOptions = await this.getMeetingTypeSlotsRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => AvailabilityFromJSON(jsonValue));
+    }
+
+    /**
+     * Доступные даты и слоты для выбранного типа встречи.
+     */
+    async getMeetingTypeSlots(requestParameters: GetMeetingTypeSlotsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Availability> {
+        const response = await this.getMeetingTypeSlotsRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

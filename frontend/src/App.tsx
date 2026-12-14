@@ -14,10 +14,45 @@ import {
 } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { api } from './api/client'
-import type { ApiError } from './api/generated'
+import type { ApiError, AvailabilitySlot } from './api/generated'
 import { ResponseError } from './api/generated'
 
+function calendarDateKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
+    date.getDate(),
+  ).padStart(2, '0')}`
+}
+
+function formatCalendarDate(date: Date): string {
+  return new Intl.DateTimeFormat('ru-RU', {
+    timeZone: 'Europe/Berlin',
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  }).format(new Date(`${calendarDateKey(date)}T12:00:00Z`))
+}
+
+function formatBerlinTime(date: Date): string {
+  return new Intl.DateTimeFormat('ru-RU', {
+    timeZone: 'Europe/Berlin',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(date)
+}
+
+function formatSlot(slot: AvailabilitySlot): string {
+  return `${formatBerlinTime(slot.startsAt)}–${formatBerlinTime(slot.endsAt)}`
+}
+
 function BookingPage() {
+  const [selectedMeetingTypeId, setSelectedMeetingTypeId] = useState<
+    string | null
+  >(null)
+  const [selectedDate, setSelectedDate] = useState<string | null>(null)
+  const [selectedSlot, setSelectedSlot] = useState<AvailabilitySlot | null>(
+    null,
+  )
   const {
     data: meetingTypes = [],
     isError,
@@ -29,6 +64,24 @@ function BookingPage() {
     queryFn: () => api.getMeetingTypes(),
     retry: false,
   })
+  const {
+    data: availability,
+    isError: isAvailabilityError,
+    isFetching: isAvailabilityFetching,
+    isPending: isAvailabilityPending,
+    refetch: refetchAvailability,
+  } = useQuery({
+    queryKey: ['availability', selectedMeetingTypeId],
+    queryFn: () =>
+      api.getMeetingTypeSlots({
+        meetingTypeId: selectedMeetingTypeId ?? '',
+      }),
+    enabled: selectedMeetingTypeId !== null,
+    retry: false,
+  })
+  const selectedDay = availability?.days.find(
+    (day) => calendarDateKey(day.date) === selectedDate,
+  )
 
   return (
     <>
@@ -57,13 +110,105 @@ function BookingPage() {
           <ul>
             {meetingTypes.map((meetingType) => (
               <li key={meetingType.id}>
-                <Title order={2}>{meetingType.title}</Title>
+                <Button
+                  aria-pressed={selectedMeetingTypeId === meetingType.id}
+                  type="button"
+                  variant={
+                    selectedMeetingTypeId === meetingType.id
+                      ? 'filled'
+                      : 'default'
+                  }
+                  onClick={() => {
+                    setSelectedMeetingTypeId(meetingType.id)
+                    setSelectedDate(null)
+                    setSelectedSlot(null)
+                  }}
+                >
+                  {meetingType.title}
+                </Button>
                 <Text>{meetingType.description}</Text>
                 <Text>{meetingType.durationMinutes} мин.</Text>
               </li>
             ))}
           </ul>
         ))}
+      {selectedMeetingTypeId !== null &&
+        (isAvailabilityPending || isAvailabilityFetching) && (
+          <Text mt="md" role="status">
+            Загружаем свободные даты…
+          </Text>
+        )}
+      {selectedMeetingTypeId !== null &&
+        !isAvailabilityPending &&
+        !isAvailabilityFetching &&
+        isAvailabilityError && (
+          <>
+            <Text mt="md" role="alert">
+              Не удалось загрузить свободные даты.
+            </Text>
+            <Button mt="md" onClick={() => void refetchAvailability()}>
+              Повторить загрузку слотов
+            </Button>
+          </>
+        )}
+      {availability && !isAvailabilityFetching && !isAvailabilityError && (
+        <section aria-label="Доступные даты и слоты">
+          <Text mt="md">Часовой пояс: {availability.timeZone}</Text>
+          <ul aria-label="Доступные даты">
+            {availability.days.map((day) => {
+              const dateKey = calendarDateKey(day.date)
+              return (
+                <li key={dateKey}>
+                  <Button
+                    aria-label={dateKey}
+                    aria-pressed={selectedDate === dateKey}
+                    type="button"
+                    variant={selectedDate === dateKey ? 'filled' : 'default'}
+                    onClick={() => {
+                      setSelectedDate(dateKey)
+                      setSelectedSlot(null)
+                    }}
+                  >
+                    {formatCalendarDate(day.date)}
+                  </Button>
+                </li>
+              )
+            })}
+          </ul>
+          {selectedDate !== null && selectedDay?.slots.length === 0 && (
+            <Text mt="md">Нет свободных слотов на эту дату.</Text>
+          )}
+          {selectedDay && selectedDay.slots.length > 0 && (
+            <ul aria-label="Свободные слоты">
+              {selectedDay.slots.map((slot) => (
+                <li key={slot.startsAt.toISOString()}>
+                  <Button
+                    aria-pressed={
+                      selectedSlot?.startsAt.getTime() ===
+                      slot.startsAt.getTime()
+                    }
+                    type="button"
+                    variant={
+                      selectedSlot?.startsAt.getTime() ===
+                      slot.startsAt.getTime()
+                        ? 'filled'
+                        : 'default'
+                    }
+                    onClick={() => setSelectedSlot(slot)}
+                  >
+                    {formatSlot(slot)}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {selectedSlot && (
+            <Text mt="md" role="status">
+              Выбран слот: {formatSlot(selectedSlot)} ({availability.timeZone})
+            </Text>
+          )}
+        </section>
+      )}
     </>
   )
 }

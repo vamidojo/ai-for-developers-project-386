@@ -56,6 +56,33 @@ test('создаёт тип встречи через сгенерированн
   })
 })
 
+test('получает слоты через сгенерированный API-клиент', async () => {
+  const availability = {
+    meetingTypeId: 'intro-call',
+    timeZone: 'Europe/Berlin',
+    days: [
+      {
+        date: new Date('2026-03-30T00:00:00Z'),
+        slots: [
+          {
+            startsAt: new Date('2026-03-30T07:00:00Z'),
+            endsAt: new Date('2026-03-30T07:20:00Z'),
+          },
+        ],
+      },
+    ],
+  }
+  fetchMock.mockResolvedValue(Response.json(availability))
+
+  await expect(
+    api.getMeetingTypeSlots({ meetingTypeId: 'intro-call' }),
+  ).resolves.toEqual(availability)
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  expect(String(fetchMock.mock.calls[0][0])).toBe(
+    '/api/meeting-types/intro-call/slots',
+  )
+})
+
 test('передаёт ошибку при недоступности health endpoint', async () => {
   fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
 

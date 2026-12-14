@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react'
 
 import { api } from '../api/client'
 import { getApiError } from '../api/errors'
-import { formatBerlinDateTime } from '../utils/calendar'
+import { formatBerlinDateTime, formatSlot } from '../utils/calendar'
 
 function OwnerPage() {
   const [id, setId] = useState('')
@@ -133,6 +133,7 @@ function OwnerPage() {
                 <time dateTime={meeting.startsAt}>
                   {formatBerlinDateTime(meeting.startsAt)}
                 </time>
+                <Text>{formatSlot(meeting)} (время Берлина)</Text>
               </li>
             ))}
           </ul>

@@ -57,6 +57,8 @@ function BookingPage() {
   const selectedDay = availability?.days.find(
     (day) => day.date === selectedDate,
   )
+  const hasAvailableSlots =
+    availability?.days.some((day) => day.slots.length > 0) ?? false
 
   const submitBooking = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -206,7 +208,10 @@ function BookingPage() {
         )}
       {availability && !isAvailabilityFetching && !isAvailabilityError && (
         <section aria-label="Доступные даты и слоты">
-          <Text mt="md">Часовой пояс: {availability.timeZone}</Text>
+          <Text mt="md">Часовой пояс: время Берлина</Text>
+          {!hasAvailableSlots && (
+            <Text mt="md">В ближайшие 14 дней нет свободных слотов.</Text>
+          )}
           <ul aria-label="Доступные даты">
             {availability.days.map((day) => {
               const dateKey = day.date
@@ -215,7 +220,7 @@ function BookingPage() {
                   <Button
                     aria-label={dateKey}
                     aria-pressed={selectedDate === dateKey}
-                    disabled={isBooking}
+                    disabled={isBooking || day.slots.length === 0}
                     type="button"
                     variant={selectedDate === dateKey ? 'filled' : 'default'}
                     onClick={() => {
@@ -262,8 +267,7 @@ function BookingPage() {
           {selectedSlot && (
             <>
               <Text mt="md" role="status">
-                Выбран слот: {formatSlot(selectedSlot)} ({availability.timeZone}
-                )
+                Выбран слот: {formatSlot(selectedSlot)} (время Берлина)
               </Text>
               <form aria-label="Подтверждение записи" onSubmit={submitBooking}>
                 <label htmlFor="guest-name">Имя</label>

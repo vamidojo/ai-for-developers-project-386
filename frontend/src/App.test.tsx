@@ -154,14 +154,14 @@ test('загружает слоты и показывает выбранное �
   fireEvent.click(await screen.findByRole('button', { name: '09:00–09:20' }))
 
   expect(
-    screen.getByText('Выбран слот: 09:00–09:20 (Europe/Berlin)'),
+    screen.getByText('Выбран слот: 09:00–09:20 (время Берлина)'),
   ).toBeInTheDocument()
   expect(String(fetchMock.mock.calls[1][0])).toBe(
     '/api/meeting-types/intro-call/slots',
   )
 })
 
-test('повторно загружает календарь после ошибки и показывает пустую дату', async () => {
+test('повторно загружает календарь после ошибки и отключает пустую дату', async () => {
   window.history.pushState({}, '', '/booking')
   fetchMock
     .mockResolvedValueOnce(
@@ -194,12 +194,45 @@ test('повторно загружает календарь после ошиб
   fireEvent.click(
     screen.getByRole('button', { name: 'Повторить загрузку слотов' }),
   )
-  fireEvent.click(await screen.findByRole('button', { name: '2026-03-30' }))
+  expect(
+    await screen.findByRole('button', { name: '2026-03-30' }),
+  ).toBeDisabled()
+  expect(fetchMock).toHaveBeenCalledTimes(3)
+})
+
+test('объясняет отсутствие свободных слотов во всём календарном окне', async () => {
+  window.history.pushState({}, '', '/booking')
+  fetchMock
+    .mockResolvedValueOnce(
+      Response.json([
+        {
+          id: 'intro-call',
+          title: 'Знакомство',
+          description: 'Первая встреча',
+          durationMinutes: 20,
+        },
+      ]),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        meetingTypeId: 'intro-call',
+        timeZone: 'Europe/Berlin',
+        days: [
+          { date: '2026-03-30', slots: [] },
+          { date: '2026-03-31', slots: [] },
+        ],
+      }),
+    )
+
+  render(<App />)
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Знакомство' }))
 
   expect(
-    await screen.findByText('Нет свободных слотов на эту дату.'),
+    await screen.findByText('В ближайшие 14 дней нет свободных слотов.'),
   ).toBeInTheDocument()
-  expect(fetchMock).toHaveBeenCalledTimes(3)
+  expect(screen.getByRole('button', { name: '2026-03-30' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: '2026-03-31' })).toBeDisabled()
 })
 
 test('сбрасывает выбранный слот при смене типа встречи и даты', async () => {
@@ -271,7 +304,7 @@ test('сбрасывает выбранный слот при смене тип�
   fireEvent.click(await screen.findByRole('button', { name: '2026-03-30' }))
   fireEvent.click(await screen.findByRole('button', { name: '09:00–09:20' }))
   expect(
-    screen.getByText('Выбран слот: 09:00–09:20 (Europe/Berlin)'),
+    screen.getByText('Выбран слот: 09:00–09:20 (время Берлина)'),
   ).toBeInTheDocument()
 
   fireEvent.click(screen.getByRole('button', { name: 'Повторная встреча' }))
@@ -861,6 +894,8 @@ test('показывает ближайшие встречи в Berlin time и �
   expect(meetings[0]).toHaveTextContent('Знакомство')
   expect(meetings[0]).toHaveTextContent('Ada Lovelace')
   expect(meetings[0]).toHaveTextContent('09:00')
+  expect(meetings[0]).toHaveTextContent('09:00–09:20')
+  expect(meetings[0]).toHaveTextContent('время Берлина')
   expect(meetings[1]).toHaveTextContent('Повторная встреча')
   expect(meetings[1]).toHaveTextContent('Grace Hopper')
 

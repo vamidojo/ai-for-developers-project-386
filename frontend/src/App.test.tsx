@@ -666,9 +666,98 @@ test.each(['сбоя сети', 'ответа 5xx'])(
   },
 )
 
+test('показывает ближайшие встречи в Berlin time и сохраняет форму при обновлении', async () => {
+  window.history.pushState({}, '', '/owner')
+  const upcomingMeetings = [
+    {
+      id: '550e8400-e29b-41d4-a716-446655440000',
+      meetingTypeId: 'intro-call',
+      meetingTypeTitle: 'Знакомство',
+      guestName: 'Ada Lovelace',
+      startsAt: '2026-03-30T07:00:00Z',
+      endsAt: '2026-03-30T07:20:00Z',
+    },
+    {
+      id: '550e8400-e29b-41d4-a716-446655440001',
+      meetingTypeId: 'follow-up',
+      meetingTypeTitle: 'Повторная встреча',
+      guestName: 'Grace Hopper',
+      startsAt: '2026-04-01T07:00:00Z',
+      endsAt: '2026-04-01T07:30:00Z',
+    },
+  ]
+  fetchMock
+    .mockResolvedValueOnce(Response.json(upcomingMeetings))
+    .mockResolvedValueOnce(Response.json(upcomingMeetings))
+
+  render(<App />)
+
+  const meetings = await screen.findAllByRole('listitem')
+  expect(meetings).toHaveLength(2)
+  expect(meetings[0]).toHaveTextContent('Знакомство')
+  expect(meetings[0]).toHaveTextContent('Ada Lovelace')
+  expect(meetings[0]).toHaveTextContent('09:00')
+  expect(meetings[1]).toHaveTextContent('Повторная встреча')
+  expect(meetings[1]).toHaveTextContent('Grace Hopper')
+
+  fireEvent.change(screen.getByLabelText('ID'), {
+    target: { value: 'draft-id' },
+  })
+  fireEvent.change(screen.getByLabelText('Название'), {
+    target: { value: 'Черновик' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Обновить встречи' }))
+
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+  expect(screen.getByLabelText('ID')).toHaveValue('draft-id')
+  expect(screen.getByLabelText('Название')).toHaveValue('Черновик')
+})
+
+test('показывает загрузку и пустой список ближайших встреч', async () => {
+  window.history.pushState({}, '', '/owner')
+  let resolveResponse!: (response: Response) => void
+  fetchMock.mockReturnValue(
+    new Promise((resolve) => {
+      resolveResponse = resolve
+    }),
+  )
+
+  render(<App />)
+
+  expect(screen.getByText('Загружаем ближайшие встречи…')).toBeInTheDocument()
+  await act(async () => {
+    resolveResponse(Response.json([]))
+  })
+
+  expect(
+    await screen.findByText('Ближайших встреч пока нет.'),
+  ).toBeInTheDocument()
+})
+
+test('повторно загружает список встреч после ошибки', async () => {
+  window.history.pushState({}, '', '/owner')
+  fetchMock
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    .mockResolvedValueOnce(Response.json([]))
+
+  render(<App />)
+
+  expect(
+    await screen.findByText('Не удалось загрузить ближайшие встречи.'),
+  ).toBeInTheDocument()
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Повторить загрузку встреч' }),
+  )
+
+  expect(
+    await screen.findByText('Ближайших встреч пока нет.'),
+  ).toBeInTheDocument()
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+})
+
 test('создаёт тип встречи на странице владельца и очищает форму', async () => {
   window.history.pushState({}, '', '/owner')
-  fetchMock.mockResolvedValue(
+  fetchMock.mockResolvedValueOnce(Response.json([])).mockResolvedValueOnce(
     Response.json(
       {
         id: 'intro-call',
@@ -717,7 +806,7 @@ test('создаёт тип встречи на странице владель�
 
 test('сохраняет ввод и показывает конфликт повторного ID', async () => {
   window.history.pushState({}, '', '/owner')
-  fetchMock.mockResolvedValue(
+  fetchMock.mockResolvedValueOnce(Response.json([])).mockResolvedValueOnce(
     Response.json(
       {
         code: 'MEETING_TYPE_ID_TAKEN',
@@ -774,5 +863,10 @@ test('не отправляет пустое после trim название', 
       'Название, описание или длительность не соответствуют ограничениям.',
     ),
   ).toBeInTheDocument()
-  expect(fetchMock).not.toHaveBeenCalled()
+  expect(
+    fetchMock.mock.calls.filter(
+      ([url, options]) =>
+        String(url) === '/api/meeting-types' && options?.method === 'POST',
+    ),
+  ).toHaveLength(0)
 })

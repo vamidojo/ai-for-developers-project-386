@@ -7,6 +7,7 @@ from backend.api.bookings import router as bookings_router
 from backend.api.errors import register_error_handlers
 from backend.api.health import router as health_router
 from backend.api.meeting_types import router as meeting_types_router
+from backend.api.owner import router as owner_router
 from backend.storage.calendar import CalendarStore
 
 API_PREFIX = "/api"
@@ -25,4 +26,5 @@ def create_app(
     app.include_router(health_router, prefix=API_PREFIX)
     app.include_router(meeting_types_router, prefix=API_PREFIX)
     app.include_router(bookings_router, prefix=API_PREFIX)
+    app.include_router(owner_router, prefix=API_PREFIX)
     return app

@@ -154,6 +154,26 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /owner/upcoming-meetings:
+    get:
+      operationId: getOwnerUpcomingMeetings
+      description: Ближайшие встречи владельца в хронологическом порядке.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UpcomingMeeting'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
 components:
   schemas:
     ApiError:
@@ -331,6 +351,40 @@ components:
           format: int32
           minimum: 1
           maximum: 480
+    UpcomingMeeting:
+      type: object
+      required:
+        - id
+        - meetingTypeId
+        - meetingTypeTitle
+        - guestName
+        - startsAt
+        - endsAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: UUID v4 бронирования.
+        meetingTypeId:
+          type: string
+          description: ID типа встречи.
+        meetingTypeTitle:
+          type: string
+          description: Название типа встречи.
+        guestName:
+          type: string
+          minLength: 1
+          maxLength: 120
+          pattern: .*\S.*
+          description: Имя гостя после очистки.
+        startsAt:
+          type: string
+          format: date-time
+          description: Начало встречи в UTC.
+        endsAt:
+          type: string
+          format: date-time
+          description: Конец встречи в UTC.
 servers:
   - url: /api
     description: 'Префикс API: совпадает с прокси Vite и маршрутами бекенда'

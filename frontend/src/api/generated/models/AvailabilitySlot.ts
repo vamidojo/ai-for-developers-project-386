@@ -12,7 +12,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -22,11 +22,11 @@ export interface AvailabilitySlot {
     /**
      * Начало интервала в UTC.
      */
-    startsAt: Date;
+    startsAt: string;
     /**
      * Конец интервала в UTC.
      */
-    endsAt: Date;
+    endsAt: string;
 }
 
 /**
@@ -48,8 +48,8 @@ export function AvailabilitySlotFromJSONTyped(json: any, ignoreDiscriminator: bo
     }
     return {
         
-        'startsAt': (json['startsAt'] == null ? json['startsAt'] : parseDateTime(json['startsAt'])),
-        'endsAt': (json['endsAt'] == null ? json['endsAt'] : parseDateTime(json['endsAt'])),
+        'startsAt': json['startsAt'],
+        'endsAt': json['endsAt'],
     };
 }
 
@@ -64,8 +64,8 @@ export function AvailabilitySlotToJSONTyped(value?: AvailabilitySlot | null, ign
 
     return {
         
-        'startsAt': value['startsAt'] == null ? value['startsAt'] : serializeDateTime(value['startsAt']),
-        'endsAt': value['endsAt'] == null ? value['endsAt'] : serializeDateTime(value['endsAt']),
+        'startsAt': value['startsAt'],
+        'endsAt': value['endsAt'],
     };
 }
 

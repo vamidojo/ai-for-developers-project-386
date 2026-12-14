@@ -62,11 +62,11 @@ test('получает слоты через сгенерированный API-
     timeZone: 'Europe/Berlin',
     days: [
       {
-        date: new Date('2026-03-30T00:00:00Z'),
+        date: '2026-03-30',
         slots: [
           {
-            startsAt: new Date('2026-03-30T07:00:00Z'),
-            endsAt: new Date('2026-03-30T07:20:00Z'),
+            startsAt: '2026-03-30T07:00:00Z',
+            endsAt: '2026-03-30T07:20:00Z',
           },
         ],
       },
@@ -81,6 +81,40 @@ test('получает слоты через сгенерированный API-
   expect(String(fetchMock.mock.calls[0][0])).toBe(
     '/api/meeting-types/intro-call/slots',
   )
+})
+
+test('создаёт запись через сгенерированный API-клиент', async () => {
+  const bookingRequest = {
+    meetingTypeId: 'intro-call',
+    startsAt: '2026-01-06T08:00:00Z',
+    guestName: 'Ada Lovelace',
+  }
+  fetchMock.mockResolvedValue(
+    Response.json(
+      {
+        id: '550e8400-e29b-41d4-a716-446655440000',
+        meetingTypeId: 'intro-call',
+        meetingTypeTitle: 'Знакомство',
+        startsAt: '2026-01-06T08:00:00Z',
+        endsAt: '2026-01-06T08:30:00Z',
+      },
+      { status: 201 },
+    ),
+  )
+
+  await expect(api.createBooking({ bookingRequest })).resolves.toEqual({
+    id: '550e8400-e29b-41d4-a716-446655440000',
+    meetingTypeId: 'intro-call',
+    meetingTypeTitle: 'Знакомство',
+    startsAt: '2026-01-06T08:00:00Z',
+    endsAt: '2026-01-06T08:30:00Z',
+  })
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  expect(String(fetchMock.mock.calls[0][0])).toBe('/api/bookings')
+  expect(fetchMock.mock.calls[0][1]).toMatchObject({
+    method: 'POST',
+    body: JSON.stringify(bookingRequest),
+  })
 })
 
 test('передаёт ошибку при недоступности health endpoint', async () => {

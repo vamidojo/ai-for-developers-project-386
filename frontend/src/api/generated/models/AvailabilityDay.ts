@@ -12,7 +12,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { mapValues } from '../runtime';
 import type { AvailabilitySlot } from './AvailabilitySlot';
 import {
     AvailabilitySlotFromJSON,
@@ -30,7 +30,7 @@ export interface AvailabilityDay {
     /**
      * Локальная календарная дата в Europe/Berlin.
      */
-    date: Date;
+    date: string;
     /**
      * Свободные интервалы на эту дату.
      */
@@ -56,7 +56,7 @@ export function AvailabilityDayFromJSONTyped(json: any, ignoreDiscriminator: boo
     }
     return {
         
-        'date': (json['date'] == null ? json['date'] : parseDate(json['date'])),
+        'date': json['date'],
         'slots': ((json['slots'] as Array<any>).map(AvailabilitySlotFromJSON)),
     };
 }
@@ -72,7 +72,7 @@ export function AvailabilityDayToJSONTyped(value?: AvailabilityDay | null, ignor
 
     return {
         
-        'date': value['date'] == null ? value['date'] : serializeDate(value['date']),
+        'date': value['date'],
         'slots': ((value['slots'] as Array<any>).map(AvailabilitySlotToJSON)),
     };
 }

@@ -5,12 +5,12 @@ from fastapi.testclient import TestClient
 
 from backend.api.schemas import MeetingType
 from backend.app import create_app
-from backend.storage.meeting_types import MeetingTypeStore
+from backend.storage.calendar import CalendarStore
 
 
 def test_availability_returns_14_ordered_berlin_dates_from_tomorrow() -> None:
     now = datetime(2026, 3, 28, 22, 30, tzinfo=UTC)
-    store = MeetingTypeStore(
+    store = CalendarStore(
         [
             MeetingType(
                 id="intro-call",
@@ -140,4 +140,4 @@ def _create_client(now: datetime, duration_minutes: int = 20) -> TestClient:
         description="Первая встреча",
         duration_minutes=duration_minutes,
     )
-    return TestClient(create_app(MeetingTypeStore([meeting_type]), clock=lambda: now))
+    return TestClient(create_app(CalendarStore([meeting_type]), clock=lambda: now))

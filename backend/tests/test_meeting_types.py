@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 
 from backend.api.schemas import MeetingType
 from backend.app import create_app
-from backend.storage.meeting_types import MeetingTypeStore
+from backend.storage.calendar import CalendarStore
 
 
 def test_meeting_type_catalog_is_empty_and_not_cached() -> None:
@@ -31,7 +31,7 @@ def test_meeting_type_catalog_preserves_order_and_is_isolated() -> None:
             duration_minutes=60,
         ),
     ]
-    client = TestClient(create_app(MeetingTypeStore(meeting_types)))
+    client = TestClient(create_app(CalendarStore(meeting_types)))
     isolated_client = TestClient(create_app())
 
     response = client.get("/api/meeting-types")
@@ -206,10 +206,10 @@ def test_malformed_meeting_type_json_returns_bad_request(body: str | bytes) -> N
 
 
 def test_unexpected_error_does_not_leak_details(monkeypatch: pytest.MonkeyPatch) -> None:
-    def fail_creation(self: MeetingTypeStore, meeting_type: MeetingType) -> MeetingType:
+    def fail_creation(self: CalendarStore, meeting_type: MeetingType) -> MeetingType:
         raise RuntimeError("sensitive internal details")
 
-    monkeypatch.setattr(MeetingTypeStore, "create", fail_creation)
+    monkeypatch.setattr(CalendarStore, "create", fail_creation)
     client = TestClient(create_app(), raise_server_exceptions=False)
 
     response = client.post(

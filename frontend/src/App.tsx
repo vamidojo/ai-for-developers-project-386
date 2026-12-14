@@ -11,38 +11,53 @@ import {
   QueryClient,
   QueryClientProvider,
   useQuery,
+  useQueryClient,
 } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { api } from './api/client'
-import type { ApiError, AvailabilitySlot } from './api/generated'
+import type {
+  ApiError,
+  AvailabilitySlot,
+  BookingConfirmation,
+} from './api/generated'
 import { ResponseError } from './api/generated'
 
-function calendarDateKey(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
-    date.getDate(),
-  ).padStart(2, '0')}`
+function calendarDateKey(date: string): string {
+  return date
 }
 
-function formatCalendarDate(date: Date): string {
+function formatCalendarDate(date: string): string {
   return new Intl.DateTimeFormat('ru-RU', {
     timeZone: 'Europe/Berlin',
     weekday: 'short',
     day: 'numeric',
     month: 'short',
-  }).format(new Date(`${calendarDateKey(date)}T12:00:00Z`))
+  }).format(new Date(`${date}T12:00:00Z`))
 }
 
-function formatBerlinTime(date: Date): string {
+function formatBerlinTime(timestamp: string): string {
   return new Intl.DateTimeFormat('ru-RU', {
     timeZone: 'Europe/Berlin',
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
-  }).format(date)
+  }).format(new Date(timestamp))
 }
 
 function formatSlot(slot: AvailabilitySlot): string {
   return `${formatBerlinTime(slot.startsAt)}–${formatBerlinTime(slot.endsAt)}`
+}
+
+async function getApiError(error: unknown): Promise<ApiError | undefined> {
+  if (!(error instanceof ResponseError)) {
+    return undefined
+  }
+
+  try {
+    return (await error.response.json()) as ApiError
+  } catch {
+    return undefined
+  }
 }
 
 function BookingPage() {
@@ -53,6 +68,15 @@ function BookingPage() {
   const [selectedSlot, setSelectedSlot] = useState<AvailabilitySlot | null>(
     null,
   )
+  const [guestName, setGuestName] = useState('')
+  const [bookingError, setBookingError] = useState<string | null>(null)
+  const [bookingConfirmation, setBookingConfirmation] =
+    useState<BookingConfirmation | null>(null)
+  const [isBooking, setIsBooking] = useState(false)
+  const [needsAvailabilityRefresh, setNeedsAvailabilityRefresh] =
+    useState(false)
+  const bookingInFlight = useRef(false)
+  const queryClient = useQueryClient()
   const {
     data: meetingTypes = [],
     isError,
@@ -83,6 +107,70 @@ function BookingPage() {
     (day) => calendarDateKey(day.date) === selectedDate,
   )
 
+  const submitBooking = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const cleanGuestName = guestName.trim()
+    if (cleanGuestName.length < 1 || cleanGuestName.length > 120) {
+      setBookingError('Введите имя гостя длиной от 1 до 120 символов.')
+      return
+    }
+    if (selectedMeetingTypeId === null || selectedSlot === null) {
+      return
+    }
+    if (bookingInFlight.current) {
+      return
+    }
+
+    bookingInFlight.current = true
+    setBookingError(null)
+    setNeedsAvailabilityRefresh(false)
+    setIsBooking(true)
+
+    try {
+      const confirmation = await api.createBooking({
+        bookingRequest: {
+          meetingTypeId: selectedMeetingTypeId,
+          startsAt: selectedSlot.startsAt,
+          guestName: cleanGuestName,
+        },
+      })
+      setBookingConfirmation(confirmation)
+      setSelectedSlot(null)
+      await queryClient.invalidateQueries({ queryKey: ['availability'] })
+    } catch (error) {
+      const apiError = await getApiError(error)
+      if (
+        apiError?.code === 'SLOT_TAKEN' ||
+        apiError?.code === 'OUTSIDE_BOOKING_WINDOW' ||
+        apiError?.code === 'INVALID_SLOT'
+      ) {
+        setSelectedSlot(null)
+        setBookingError(
+          apiError.code === 'SLOT_TAKEN'
+            ? 'Это время уже заняли. Выберите другой слот.'
+            : 'Слот больше недоступен. Выберите новую дату и время.',
+        )
+        await refetchAvailability()
+      } else if (apiError?.code === 'MEETING_TYPE_NOT_FOUND') {
+        setSelectedMeetingTypeId(null)
+        setSelectedDate(null)
+        setSelectedSlot(null)
+        setBookingError('Тип встречи больше недоступен. Выберите другой тип.')
+        await queryClient.invalidateQueries({ queryKey: ['meetingTypes'] })
+      } else if (apiError?.code === 'VALIDATION_FAILED') {
+        setBookingError('Проверьте имя гостя и попробуйте снова.')
+      } else {
+        setBookingError(
+          'Не удалось подтвердить запись; результат неизвестен. Обновите календарь перед новой попыткой.',
+        )
+        setNeedsAvailabilityRefresh(true)
+      }
+    } finally {
+      bookingInFlight.current = false
+      setIsBooking(false)
+    }
+  }
+
   return (
     <>
       <Title order={1}>Запись на встречу</Title>
@@ -112,6 +200,7 @@ function BookingPage() {
               <li key={meetingType.id}>
                 <Button
                   aria-pressed={selectedMeetingTypeId === meetingType.id}
+                  disabled={isBooking}
                   type="button"
                   variant={
                     selectedMeetingTypeId === meetingType.id
@@ -122,6 +211,8 @@ function BookingPage() {
                     setSelectedMeetingTypeId(meetingType.id)
                     setSelectedDate(null)
                     setSelectedSlot(null)
+                    setBookingError(null)
+                    setBookingConfirmation(null)
                   }}
                 >
                   {meetingType.title}
@@ -162,11 +253,14 @@ function BookingPage() {
                   <Button
                     aria-label={dateKey}
                     aria-pressed={selectedDate === dateKey}
+                    disabled={isBooking}
                     type="button"
                     variant={selectedDate === dateKey ? 'filled' : 'default'}
                     onClick={() => {
                       setSelectedDate(dateKey)
                       setSelectedSlot(null)
+                      setBookingError(null)
+                      setBookingConfirmation(null)
                     }}
                   >
                     {formatCalendarDate(day.date)}
@@ -181,20 +275,21 @@ function BookingPage() {
           {selectedDay && selectedDay.slots.length > 0 && (
             <ul aria-label="Свободные слоты">
               {selectedDay.slots.map((slot) => (
-                <li key={slot.startsAt.toISOString()}>
+                <li key={slot.startsAt}>
                   <Button
-                    aria-pressed={
-                      selectedSlot?.startsAt.getTime() ===
-                      slot.startsAt.getTime()
-                    }
+                    aria-pressed={selectedSlot?.startsAt === slot.startsAt}
+                    disabled={isBooking}
                     type="button"
                     variant={
-                      selectedSlot?.startsAt.getTime() ===
-                      slot.startsAt.getTime()
+                      selectedSlot?.startsAt === slot.startsAt
                         ? 'filled'
                         : 'default'
                     }
-                    onClick={() => setSelectedSlot(slot)}
+                    onClick={() => {
+                      setSelectedSlot(slot)
+                      setBookingError(null)
+                      setBookingConfirmation(null)
+                    }}
                   >
                     {formatSlot(slot)}
                   </Button>
@@ -203,11 +298,50 @@ function BookingPage() {
             </ul>
           )}
           {selectedSlot && (
-            <Text mt="md" role="status">
-              Выбран слот: {formatSlot(selectedSlot)} ({availability.timeZone})
-            </Text>
+            <>
+              <Text mt="md" role="status">
+                Выбран слот: {formatSlot(selectedSlot)} ({availability.timeZone}
+                )
+              </Text>
+              <form aria-label="Подтверждение записи" onSubmit={submitBooking}>
+                <label htmlFor="guest-name">Имя гостя</label>
+                <input
+                  id="guest-name"
+                  name="guestName"
+                  required
+                  value={guestName}
+                  disabled={isBooking}
+                  onChange={(event) => setGuestName(event.currentTarget.value)}
+                />
+                <Button mt="md" type="submit" disabled={isBooking}>
+                  {isBooking ? 'Отправляем…' : 'Подтвердить запись'}
+                </Button>
+              </form>
+            </>
           )}
         </section>
+      )}
+      {bookingError && (
+        <Text mt="md" role="alert">
+          {bookingError}
+        </Text>
+      )}
+      {needsAvailabilityRefresh && selectedMeetingTypeId !== null && (
+        <Button
+          mt="md"
+          onClick={() => {
+            setNeedsAvailabilityRefresh(false)
+            void refetchAvailability()
+          }}
+        >
+          Обновить свободные даты
+        </Button>
+      )}
+      {bookingConfirmation && (
+        <Text mt="md" role="status">
+          Запись подтверждена. {bookingConfirmation.meetingTypeTitle}:{' '}
+          {formatSlot(bookingConfirmation)} (Europe/Berlin).
+        </Text>
       )}
     </>
   )
@@ -263,14 +397,7 @@ function OwnerPage() {
       setDurationMinutes('')
       setCreated(true)
     } catch (error) {
-      let apiError: ApiError | undefined
-      if (error instanceof ResponseError) {
-        try {
-          apiError = (await error.response.json()) as ApiError
-        } catch {
-          apiError = undefined
-        }
-      }
+      const apiError = await getApiError(error)
 
       setErrorMessage(
         apiError?.code === 'MEETING_TYPE_ID_TAKEN'

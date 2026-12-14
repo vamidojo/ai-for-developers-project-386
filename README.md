@@ -45,7 +45,7 @@
 ### Инфраструктура
 
 - mise закрепляет версии Python, Node.js, Java, uv, pitchfork и hk; hk управляет Git-хуками.
-- GitHub Actions запускает `mise run check`; отдельный E2E workflow устанавливает Chromium и запускает тот же полный набор проверок. Workflow Хекслета сохранён.
+- GitHub Actions запускает `mise run check`; CI устанавливает Chromium и его системные зависимости перед общим набором проверок. Workflow Хекслета сохранён.
 - Docker и Google Cloud Run пока не настроены; развёртывание относится к будущему этапу.
 
 ### Архитектурные принципы
@@ -74,7 +74,13 @@ mise install
 mise run install
 ```
 
-Версии инструментов закреплены в `mise.toml`; команды выполняются через mise. Дополнительные инструкции для разработки приведены в [AGENTS.md](AGENTS.md).
+Версии инструментов закреплены в `mise.toml`; команды выполняются через mise. На Linux дополнительно установите системные зависимости Chromium для Playwright:
+
+```bash
+npm --prefix frontend exec -- playwright install-deps chromium
+```
+
+Дополнительные инструкции для разработки приведены в [AGENTS.md](AGENTS.md).
 
 ## Разработка
 

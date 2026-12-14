@@ -35,6 +35,13 @@ function firstWeekdayInBerlinBookingWindow(): string {
 test('owner creates a meeting type and guest books it through the real API', async ({
   page,
 }) => {
+  await page.goto('/')
+  await expect(
+    page.getByRole('heading', { name: 'Календарь звонков' }),
+  ).toBeVisible()
+
+  const ownerPage = await page.context().newPage()
+  await ownerPage.goto('/owner')
   const bookingRequests: string[] = []
   page.on('request', (request) => {
     if (
@@ -45,15 +52,15 @@ test('owner creates a meeting type and guest books it through the real API', asy
     }
   })
 
-  await page.goto('/owner')
-  await page.getByLabel('ID').fill('browser-intro')
-  await page.getByLabel('Название').fill('Разговор с командой')
-  await page.getByLabel('Описание').fill('Обсуждение через браузер')
-  await page.getByLabel('Длительность, минут').fill('20')
-  await page.getByRole('button', { name: 'Создать тип встречи' }).click()
-  await expect(page.getByText('Тип встречи создан.')).toBeVisible()
+  await ownerPage.getByLabel('ID').fill('browser-intro')
+  await ownerPage.getByLabel('Название').fill('Разговор с командой')
+  await ownerPage.getByLabel('Описание').fill('Обсуждение через браузер')
+  await ownerPage.getByLabel('Длительность, минут').fill('20')
+  await ownerPage.getByRole('button', { name: 'Создать тип встречи' }).click()
+  await expect(ownerPage.getByText('Тип встречи создан.')).toBeVisible()
+  await expect(ownerPage.getByText('Ближайших встреч пока нет.')).toBeVisible()
 
-  await page.goto('/booking')
+  await page.getByRole('link', { name: 'Перейти к записи' }).click()
   await page.getByRole('button', { name: 'Разговор с командой' }).click()
   await page
     .getByRole('button', { name: firstWeekdayInBerlinBookingWindow() })
@@ -65,24 +72,32 @@ test('owner creates a meeting type and guest books it through the real API', asy
     .click()
   await page.getByLabel('Имя').fill('Ada Browser')
 
-  const bookingRequest = page.waitForRequest(
-    (request) =>
-      request.url().endsWith('/api/bookings') && request.method() === 'POST',
+  const bookingResponse = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/bookings') &&
+      response.request().method() === 'POST',
   )
   await page.getByRole('button', { name: 'Подтвердить запись' }).click()
-  const request = await bookingRequest
-  expect(JSON.parse(request.postData() ?? '{}')).toMatchObject({
+  const response = await bookingResponse
+  expect(response.status()).toBe(201)
+  expect(JSON.parse(response.request().postData() ?? '{}')).toMatchObject({
     meetingTypeId: 'browser-intro',
     guestName: 'Ada Browser',
   })
   await expect(page.getByText('Вы записаны на встречу')).toBeVisible()
+  await expect(
+    page.getByRole('region', { name: 'Подтверждение записи' }),
+  ).toContainText('09:00–09:20 (время Берлина)')
   await expect(page.getByRole('link', { name: 'На главную' })).toHaveAttribute(
     'href',
     '/',
   )
   expect(bookingRequests).toHaveLength(1)
 
-  await page.goto('/owner')
-  await expect(page.getByText('Разговор с командой').last()).toBeVisible()
-  await expect(page.getByText('Ada Browser')).toBeVisible()
+  await ownerPage.getByRole('button', { name: 'Обновить встречи' }).click()
+  const meeting = ownerPage
+    .getByRole('listitem')
+    .filter({ hasText: 'Ada Browser' })
+  await expect(meeting).toContainText('Разговор с командой')
+  await expect(meeting).toContainText('09:00–09:20 (время Берлина)')
 })

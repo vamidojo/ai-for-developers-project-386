@@ -29,5 +29,8 @@ jobs:
       - name: Install dependencies
         run: mise run install
 
+      - name: Install Chromium and system dependencies
+        run: npm --prefix frontend exec -- playwright install --with-deps chromium
+
       - name: Check
         run: mise run check

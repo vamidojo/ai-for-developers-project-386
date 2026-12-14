@@ -75,7 +75,11 @@ async def http_exception_handler(
 
 
 async def unexpected_error_handler(request: Request, error: Exception) -> JSONResponse:
-    return JSONResponse(status_code=500, content={"code": "INTERNAL_ERROR"})
+    return JSONResponse(
+        status_code=500,
+        content={"code": "INTERNAL_ERROR"},
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 def register_error_handlers(app: FastAPI) -> None:

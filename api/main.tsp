@@ -160,7 +160,15 @@ op getHealth(): HealthStatus;
 @route("/meeting-types")
 @get
 @operationId("getMeetingTypes")
-op getMeetingTypes(): MeetingType[];
+op getMeetingTypes(): {
+  @statusCode statusCode: 200;
+  @header("Cache-Control") cacheControl: "no-store";
+  @body body: MeetingType[];
+} | {
+  @statusCode statusCode: 500;
+  @header("Cache-Control") cacheControl: "no-store";
+  @body body: ApiError;
+};
 
 @doc("Создание типа встречи владельцем.")
 @route("/meeting-types")
@@ -196,12 +204,17 @@ op getMeetingTypeSlots(
   meetingTypeId: string,
 ): {
   @statusCode statusCode: 200;
+  @header("Cache-Control") cacheControl: "no-store";
   @body body: Availability;
 } | {
   @statusCode statusCode: 404;
   @body body: ApiError;
 } | {
   @statusCode statusCode: 422;
+  @body body: ApiError;
+} | {
+  @statusCode statusCode: 500;
+  @header("Cache-Control") cacheControl: "no-store";
   @body body: ApiError;
 };
 
@@ -235,8 +248,10 @@ op createBooking(@doc("Данные выбранного типа, слота и
 @operationId("getOwnerUpcomingMeetings")
 op getOwnerUpcomingMeetings(): {
   @statusCode statusCode: 200;
+  @header("Cache-Control") cacheControl: "no-store";
   @body body: UpcomingMeeting[];
 } | {
   @statusCode statusCode: 500;
+  @header("Cache-Control") cacheControl: "no-store";
   @body body: ApiError;
 };

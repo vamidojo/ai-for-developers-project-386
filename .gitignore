@@ -11,10 +11,18 @@ node_modules/
 .env
 .env.*
 !.env.example
+.secrets/
 *.pem
 *.key
+*.p8
 *.p12
 *.pfx
+*.token
+*.secret
+*.secrets
+*.credentials
+credentials*
+secrets*
 
 # Временные файлы и системные артефакты
 *.log

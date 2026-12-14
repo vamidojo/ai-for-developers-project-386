@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from './App'
 
@@ -338,12 +345,24 @@ test('подтверждает бронирование через SDK толь�
   fireEvent.click(await screen.findByRole('button', { name: 'Знакомство' }))
   fireEvent.click(await screen.findByRole('button', { name: '2026-03-30' }))
   fireEvent.click(await screen.findByRole('button', { name: '09:00–09:20' }))
-  fireEvent.change(screen.getByLabelText('Имя гостя'), {
+  fireEvent.change(screen.getByLabelText('Имя'), {
     target: { value: '  Ada Lovelace  ' },
   })
   fireEvent.click(screen.getByRole('button', { name: 'Подтвердить запись' }))
 
-  expect(await screen.findByText(/Запись подтверждена/)).toBeInTheDocument()
+  const confirmation = await screen.findByRole('region', {
+    name: 'Подтверждение записи',
+  })
+  expect(
+    within(confirmation).getByText('Вы записаны на встречу'),
+  ).toBeInTheDocument()
+  expect(within(confirmation).getByText('Знакомство')).toBeInTheDocument()
+  expect(within(confirmation).getByText(/2026/)).toBeInTheDocument()
+  expect(within(confirmation).getByText(/09:00–09:20/)).toBeInTheDocument()
+  expect(within(confirmation).getByText(/время Берлина/)).toBeInTheDocument()
+  expect(
+    within(confirmation).getByRole('link', { name: 'На главную' }),
+  ).toHaveAttribute('href', '/')
   expect(fetchMock.mock.calls[2][1]).toMatchObject({
     method: 'POST',
     body: JSON.stringify({
@@ -356,13 +375,8 @@ test('подтверждает бронирование через SDK толь�
 })
 
 test.each([
-  ['SLOT_TAKEN', 409, 'Это время уже заняли. Выберите другой слот.'],
-  [
-    'OUTSIDE_BOOKING_WINDOW',
-    422,
-    'Слот больше недоступен. Выберите новую дату и время.',
-  ],
-  ['INVALID_SLOT', 422, 'Слот больше недоступен. Выберите новую дату и время.'],
+  ['SLOT_TAKEN', 409, 'Этот слот уже занят. Выберите другое время'],
+  ['INVALID_SLOT', 422, 'Выбранное время недоступно. Выберите другое.'],
 ])(
   'сохраняет имя и обновляет слоты после %s',
   async (code, status, message) => {
@@ -414,7 +428,7 @@ test.each([
     fireEvent.click(await screen.findByRole('button', { name: 'Знакомство' }))
     fireEvent.click(await screen.findByRole('button', { name: '2026-03-30' }))
     fireEvent.click(await screen.findByRole('button', { name: '09:00–09:30' }))
-    fireEvent.change(screen.getByLabelText('Имя гостя'), {
+    fireEvent.change(screen.getByLabelText('Имя'), {
       target: { value: 'Ada Lovelace' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Подтвердить запись' }))
@@ -428,9 +442,159 @@ test.each([
     expect(fetchMock).toHaveBeenCalledTimes(4)
 
     fireEvent.click(screen.getByRole('button', { name: '09:30–10:00' }))
-    expect(screen.getByLabelText('Имя гостя')).toHaveValue('Ada Lovelace')
+    expect(screen.getByLabelText('Имя')).toHaveValue('Ada Lovelace')
   },
 )
+
+test('сбрасывает дату без слотов после конфликта и сохраняет имя', async () => {
+  window.history.pushState({}, '', '/booking')
+  fetchMock
+    .mockResolvedValueOnce(
+      Response.json([
+        {
+          id: 'intro-call',
+          title: 'Знакомство',
+          description: 'Первая встреча',
+          durationMinutes: 30,
+        },
+      ]),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        meetingTypeId: 'intro-call',
+        timeZone: 'Europe/Berlin',
+        days: [
+          {
+            date: '2026-03-30',
+            slots: [
+              {
+                startsAt: '2026-03-30T07:00:00Z',
+                endsAt: '2026-03-30T07:30:00Z',
+              },
+            ],
+          },
+        ],
+      }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({ code: 'SLOT_TAKEN' }, { status: 409 }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        meetingTypeId: 'intro-call',
+        timeZone: 'Europe/Berlin',
+        days: [
+          { date: '2026-03-30', slots: [] },
+          {
+            date: '2026-03-31',
+            slots: [
+              {
+                startsAt: '2026-03-31T07:00:00Z',
+                endsAt: '2026-03-31T07:30:00Z',
+              },
+            ],
+          },
+        ],
+      }),
+    )
+
+  render(<App />)
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Знакомство' }))
+  fireEvent.click(await screen.findByRole('button', { name: '2026-03-30' }))
+  fireEvent.click(await screen.findByRole('button', { name: '09:00–09:30' }))
+  fireEvent.change(screen.getByLabelText('Имя'), {
+    target: { value: 'Ada Lovelace' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Подтвердить запись' }))
+
+  expect(
+    await screen.findByText('Этот слот уже занят. Выберите другое время'),
+  ).toBeInTheDocument()
+  expect(
+    await screen.findByRole('button', { name: '2026-03-30' }),
+  ).toHaveAttribute('aria-pressed', 'false')
+  fireEvent.click(screen.getByRole('button', { name: '2026-03-31' }))
+  fireEvent.click(await screen.findByRole('button', { name: '09:00–09:30' }))
+  expect(screen.getByLabelText('Имя')).toHaveValue('Ada Lovelace')
+})
+
+test('сбрасывает дату после OUTSIDE_BOOKING_WINDOW и сохраняет имя', async () => {
+  window.history.pushState({}, '', '/booking')
+  fetchMock
+    .mockResolvedValueOnce(
+      Response.json([
+        {
+          id: 'intro-call',
+          title: 'Знакомство',
+          description: 'Первая встреча',
+          durationMinutes: 30,
+        },
+      ]),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        meetingTypeId: 'intro-call',
+        timeZone: 'Europe/Berlin',
+        days: [
+          {
+            date: '2026-03-30',
+            slots: [
+              {
+                startsAt: '2026-03-30T07:00:00Z',
+                endsAt: '2026-03-30T07:30:00Z',
+              },
+            ],
+          },
+        ],
+      }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({ code: 'OUTSIDE_BOOKING_WINDOW' }, { status: 422 }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        meetingTypeId: 'intro-call',
+        timeZone: 'Europe/Berlin',
+        days: [
+          {
+            date: '2026-03-31',
+            slots: [
+              {
+                startsAt: '2026-03-31T07:00:00Z',
+                endsAt: '2026-03-31T07:30:00Z',
+              },
+            ],
+          },
+        ],
+      }),
+    )
+
+  render(<App />)
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Знакомство' }))
+  fireEvent.click(await screen.findByRole('button', { name: '2026-03-30' }))
+  fireEvent.click(await screen.findByRole('button', { name: '09:00–09:30' }))
+  fireEvent.change(screen.getByLabelText('Имя'), {
+    target: { value: 'Ada Lovelace' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Подтвердить запись' }))
+
+  expect(
+    await screen.findByText(
+      'Дата выпала из окна бронирования. Выберите другую дату.',
+    ),
+  ).toBeInTheDocument()
+  expect(
+    screen.queryByRole('button', { name: '2026-03-30' }),
+  ).not.toBeInTheDocument()
+  const nextDate = await screen.findByRole('button', { name: '2026-03-31' })
+  expect(nextDate).toHaveAttribute('aria-pressed', 'false')
+
+  fireEvent.click(nextDate)
+  fireEvent.click(await screen.findByRole('button', { name: '09:00–09:30' }))
+  expect(screen.getByLabelText('Имя')).toHaveValue('Ada Lovelace')
+})
 
 test('обновляет каталог после ответа MEETING_TYPE_NOT_FOUND', async () => {
   window.history.pushState({}, '', '/booking')
@@ -472,7 +636,7 @@ test('обновляет каталог после ответа MEETING_TYPE_NOT
   fireEvent.click(await screen.findByRole('button', { name: 'Знакомство' }))
   fireEvent.click(await screen.findByRole('button', { name: '2026-03-30' }))
   fireEvent.click(await screen.findByRole('button', { name: '09:00–09:30' }))
-  fireEvent.change(screen.getByLabelText('Имя гостя'), {
+  fireEvent.change(screen.getByLabelText('Имя'), {
     target: { value: 'Ada' },
   })
   fireEvent.click(screen.getByRole('button', { name: 'Подтвердить запись' }))
@@ -524,7 +688,7 @@ test('не отправляет пустое после trim имя гостя',
   fireEvent.click(await screen.findByRole('button', { name: 'Знакомство' }))
   fireEvent.click(await screen.findByRole('button', { name: '2026-03-30' }))
   fireEvent.click(await screen.findByRole('button', { name: '09:00–09:30' }))
-  fireEvent.change(screen.getByLabelText('Имя гостя'), {
+  fireEvent.change(screen.getByLabelText('Имя'), {
     target: { value: '   ' },
   })
   fireEvent.click(screen.getByRole('button', { name: 'Подтвердить запись' }))
@@ -532,7 +696,7 @@ test('не отправляет пустое после trim имя гостя',
   expect(
     await screen.findByText('Введите имя гостя длиной от 1 до 120 символов.'),
   ).toBeInTheDocument()
-  expect(screen.getByLabelText('Имя гостя')).toHaveValue('   ')
+  expect(screen.getByLabelText('Имя')).toHaveValue('   ')
   expect(screen.getByRole('button', { name: '09:00–09:30' })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -585,7 +749,7 @@ test('сохраняет имя и слот после серверного VALI
   fireEvent.click(await screen.findByRole('button', { name: 'Знакомство' }))
   fireEvent.click(await screen.findByRole('button', { name: '2026-03-30' }))
   fireEvent.click(await screen.findByRole('button', { name: '09:00–09:30' }))
-  fireEvent.change(screen.getByLabelText('Имя гостя'), {
+  fireEvent.change(screen.getByLabelText('Имя'), {
     target: { value: 'Ada Lovelace' },
   })
   fireEvent.click(screen.getByRole('button', { name: 'Подтвердить запись' }))
@@ -593,7 +757,7 @@ test('сохраняет имя и слот после серверного VALI
   expect(
     await screen.findByText('Проверьте имя гостя и попробуйте снова.'),
   ).toBeInTheDocument()
-  expect(screen.getByLabelText('Имя гостя')).toHaveValue('Ada Lovelace')
+  expect(screen.getByLabelText('Имя')).toHaveValue('Ada Lovelace')
   expect(screen.getByRole('button', { name: '09:00–09:30' })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -646,7 +810,7 @@ test.each(['сбоя сети', 'ответа 5xx'])(
     fireEvent.click(await screen.findByRole('button', { name: 'Знакомство' }))
     fireEvent.click(await screen.findByRole('button', { name: '2026-03-30' }))
     fireEvent.click(await screen.findByRole('button', { name: '09:00–09:30' }))
-    fireEvent.change(screen.getByLabelText('Имя гостя'), {
+    fireEvent.change(screen.getByLabelText('Имя'), {
       target: { value: 'Ada' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Подтвердить запись' }))

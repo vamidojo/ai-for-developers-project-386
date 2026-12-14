@@ -63,7 +63,7 @@ test('owner creates a meeting type and guest books it through the real API', asy
     .getByRole('button')
     .first()
     .click()
-  await page.getByLabel('Имя гостя').fill('Ada Browser')
+  await page.getByLabel('Имя').fill('Ada Browser')
 
   const bookingRequest = page.waitForRequest(
     (request) =>
@@ -75,7 +75,11 @@ test('owner creates a meeting type and guest books it through the real API', asy
     meetingTypeId: 'browser-intro',
     guestName: 'Ada Browser',
   })
-  await expect(page.getByText(/Запись подтверждена/)).toBeVisible()
+  await expect(page.getByText('Вы записаны на встречу')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'На главную' })).toHaveAttribute(
+    'href',
+    '/',
+  )
   expect(bookingRequests).toHaveLength(1)
 
   await page.goto('/owner')

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from './App'
 
@@ -284,6 +284,387 @@ test('сбрасывает выбранный слот при смене тип�
     screen.queryByText('Выбран слот: 09:00–09:20 (Europe/Berlin)'),
   ).not.toBeInTheDocument()
 })
+
+test('подтверждает бронирование через SDK только после ответа 201', async () => {
+  window.history.pushState({}, '', '/booking')
+  const availability = {
+    meetingTypeId: 'intro-call',
+    timeZone: 'Europe/Berlin',
+    days: [
+      {
+        date: '2026-03-30',
+        slots: [
+          {
+            startsAt: '2026-03-30T07:00:00Z',
+            endsAt: '2026-03-30T07:20:00Z',
+          },
+        ],
+      },
+    ],
+  }
+  fetchMock
+    .mockResolvedValueOnce(
+      Response.json([
+        {
+          id: 'intro-call',
+          title: 'Знакомство',
+          description: 'Первая встреча',
+          durationMinutes: 20,
+        },
+      ]),
+    )
+    .mockResolvedValueOnce(Response.json(availability))
+    .mockResolvedValueOnce(
+      Response.json(
+        {
+          id: '550e8400-e29b-41d4-a716-446655440000',
+          meetingTypeId: 'intro-call',
+          meetingTypeTitle: 'Знакомство',
+          startsAt: '2026-03-30T07:00:00Z',
+          endsAt: '2026-03-30T07:20:00Z',
+        },
+        { status: 201 },
+      ),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        ...availability,
+        days: [{ ...availability.days[0], slots: [] }],
+      }),
+    )
+
+  render(<App />)
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Знакомство' }))
+  fireEvent.click(await screen.findByRole('button', { name: '2026-03-30' }))
+  fireEvent.click(await screen.findByRole('button', { name: '09:00–09:20' }))
+  fireEvent.change(screen.getByLabelText('Имя гостя'), {
+    target: { value: '  Ada Lovelace  ' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Подтвердить запись' }))
+
+  expect(await screen.findByText(/Запись подтверждена/)).toBeInTheDocument()
+  expect(fetchMock.mock.calls[2][1]).toMatchObject({
+    method: 'POST',
+    body: JSON.stringify({
+      meetingTypeId: 'intro-call',
+      startsAt: '2026-03-30T07:00:00Z',
+      guestName: 'Ada Lovelace',
+    }),
+  })
+  expect(fetchMock).toHaveBeenCalledTimes(4)
+})
+
+test.each([
+  ['SLOT_TAKEN', 409, 'Это время уже заняли. Выберите другой слот.'],
+  [
+    'OUTSIDE_BOOKING_WINDOW',
+    422,
+    'Слот больше недоступен. Выберите новую дату и время.',
+  ],
+  ['INVALID_SLOT', 422, 'Слот больше недоступен. Выберите новую дату и время.'],
+])(
+  'сохраняет имя и обновляет слоты после %s',
+  async (code, status, message) => {
+    window.history.pushState({}, '', '/booking')
+    const availableSlots = [
+      {
+        startsAt: '2026-03-30T07:00:00Z',
+        endsAt: '2026-03-30T07:30:00Z',
+      },
+      {
+        startsAt: '2026-03-30T07:30:00Z',
+        endsAt: '2026-03-30T08:00:00Z',
+      },
+    ]
+    fetchMock
+      .mockResolvedValueOnce(
+        Response.json([
+          {
+            id: 'intro-call',
+            title: 'Знакомство',
+            description: 'Первая встреча',
+            durationMinutes: 30,
+          },
+        ]),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          meetingTypeId: 'intro-call',
+          timeZone: 'Europe/Berlin',
+          days: [{ date: '2026-03-30', slots: availableSlots }],
+        }),
+      )
+      .mockResolvedValueOnce(Response.json({ code }, { status }))
+      .mockResolvedValueOnce(
+        Response.json({
+          meetingTypeId: 'intro-call',
+          timeZone: 'Europe/Berlin',
+          days: [
+            {
+              date: '2026-03-30',
+              slots: [availableSlots[1]],
+            },
+          ],
+        }),
+      )
+
+    render(<App />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Знакомство' }))
+    fireEvent.click(await screen.findByRole('button', { name: '2026-03-30' }))
+    fireEvent.click(await screen.findByRole('button', { name: '09:00–09:30' }))
+    fireEvent.change(screen.getByLabelText('Имя гостя'), {
+      target: { value: 'Ada Lovelace' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Подтвердить запись' }))
+
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('button', { name: '09:00–09:30' }),
+      ).not.toBeInTheDocument()
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+
+    fireEvent.click(screen.getByRole('button', { name: '09:30–10:00' }))
+    expect(screen.getByLabelText('Имя гостя')).toHaveValue('Ada Lovelace')
+  },
+)
+
+test('обновляет каталог после ответа MEETING_TYPE_NOT_FOUND', async () => {
+  window.history.pushState({}, '', '/booking')
+  fetchMock
+    .mockResolvedValueOnce(
+      Response.json([
+        {
+          id: 'intro-call',
+          title: 'Знакомство',
+          description: 'Первая встреча',
+          durationMinutes: 30,
+        },
+      ]),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        meetingTypeId: 'intro-call',
+        timeZone: 'Europe/Berlin',
+        days: [
+          {
+            date: '2026-03-30',
+            slots: [
+              {
+                startsAt: '2026-03-30T07:00:00Z',
+                endsAt: '2026-03-30T07:30:00Z',
+              },
+            ],
+          },
+        ],
+      }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({ code: 'MEETING_TYPE_NOT_FOUND' }, { status: 404 }),
+    )
+    .mockResolvedValueOnce(Response.json([]))
+
+  render(<App />)
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Знакомство' }))
+  fireEvent.click(await screen.findByRole('button', { name: '2026-03-30' }))
+  fireEvent.click(await screen.findByRole('button', { name: '09:00–09:30' }))
+  fireEvent.change(screen.getByLabelText('Имя гостя'), {
+    target: { value: 'Ada' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Подтвердить запись' }))
+
+  expect(
+    await screen.findByText(
+      'Тип встречи больше недоступен. Выберите другой тип.',
+    ),
+  ).toBeInTheDocument()
+  expect(
+    await screen.findByText('Пока нет доступных встреч.'),
+  ).toBeInTheDocument()
+  expect(fetchMock).toHaveBeenCalledTimes(4)
+})
+
+test('не отправляет пустое после trim имя гостя', async () => {
+  window.history.pushState({}, '', '/booking')
+  fetchMock
+    .mockResolvedValueOnce(
+      Response.json([
+        {
+          id: 'intro-call',
+          title: 'Знакомство',
+          description: 'Первая встреча',
+          durationMinutes: 30,
+        },
+      ]),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        meetingTypeId: 'intro-call',
+        timeZone: 'Europe/Berlin',
+        days: [
+          {
+            date: '2026-03-30',
+            slots: [
+              {
+                startsAt: '2026-03-30T07:00:00Z',
+                endsAt: '2026-03-30T07:30:00Z',
+              },
+            ],
+          },
+        ],
+      }),
+    )
+
+  render(<App />)
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Знакомство' }))
+  fireEvent.click(await screen.findByRole('button', { name: '2026-03-30' }))
+  fireEvent.click(await screen.findByRole('button', { name: '09:00–09:30' }))
+  fireEvent.change(screen.getByLabelText('Имя гостя'), {
+    target: { value: '   ' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Подтвердить запись' }))
+
+  expect(
+    await screen.findByText('Введите имя гостя длиной от 1 до 120 символов.'),
+  ).toBeInTheDocument()
+  expect(screen.getByLabelText('Имя гостя')).toHaveValue('   ')
+  expect(screen.getByRole('button', { name: '09:00–09:30' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+})
+
+test('сохраняет имя и слот после серверного VALIDATION_FAILED', async () => {
+  window.history.pushState({}, '', '/booking')
+  fetchMock
+    .mockResolvedValueOnce(
+      Response.json([
+        {
+          id: 'intro-call',
+          title: 'Знакомство',
+          description: 'Первая встреча',
+          durationMinutes: 30,
+        },
+      ]),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        meetingTypeId: 'intro-call',
+        timeZone: 'Europe/Berlin',
+        days: [
+          {
+            date: '2026-03-30',
+            slots: [
+              {
+                startsAt: '2026-03-30T07:00:00Z',
+                endsAt: '2026-03-30T07:30:00Z',
+              },
+            ],
+          },
+        ],
+      }),
+    )
+    .mockResolvedValueOnce(
+      Response.json(
+        {
+          code: 'VALIDATION_FAILED',
+          fieldErrors: [{ field: 'guestName', code: 'OUT_OF_RANGE' }],
+        },
+        { status: 422 },
+      ),
+    )
+
+  render(<App />)
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Знакомство' }))
+  fireEvent.click(await screen.findByRole('button', { name: '2026-03-30' }))
+  fireEvent.click(await screen.findByRole('button', { name: '09:00–09:30' }))
+  fireEvent.change(screen.getByLabelText('Имя гостя'), {
+    target: { value: 'Ada Lovelace' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Подтвердить запись' }))
+
+  expect(
+    await screen.findByText('Проверьте имя гостя и попробуйте снова.'),
+  ).toBeInTheDocument()
+  expect(screen.getByLabelText('Имя гостя')).toHaveValue('Ada Lovelace')
+  expect(screen.getByRole('button', { name: '09:00–09:30' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  expect(fetchMock).toHaveBeenCalledTimes(3)
+})
+
+test.each(['сбоя сети', 'ответа 5xx'])(
+  'не повторяет POST автоматически после %s',
+  async (failure) => {
+    window.history.pushState({}, '', '/booking')
+    fetchMock
+      .mockResolvedValueOnce(
+        Response.json([
+          {
+            id: 'intro-call',
+            title: 'Знакомство',
+            description: 'Первая встреча',
+            durationMinutes: 30,
+          },
+        ]),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          meetingTypeId: 'intro-call',
+          timeZone: 'Europe/Berlin',
+          days: [
+            {
+              date: '2026-03-30',
+              slots: [
+                {
+                  startsAt: '2026-03-30T07:00:00Z',
+                  endsAt: '2026-03-30T07:30:00Z',
+                },
+              ],
+            },
+          ],
+        }),
+      )
+    if (failure === 'сбоя сети') {
+      fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    } else {
+      fetchMock.mockResolvedValueOnce(
+        Response.json({ code: 'INTERNAL_ERROR' }, { status: 500 }),
+      )
+    }
+
+    render(<App />)
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Знакомство' }))
+    fireEvent.click(await screen.findByRole('button', { name: '2026-03-30' }))
+    fireEvent.click(await screen.findByRole('button', { name: '09:00–09:30' }))
+    fireEvent.change(screen.getByLabelText('Имя гостя'), {
+      target: { value: 'Ada' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Подтвердить запись' }))
+
+    expect(
+      await screen.findByText(
+        /Не удалось подтвердить запись; результат неизвестен/,
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Обновить свободные даты' }),
+    ).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(
+      fetchMock.mock.calls.filter(([url]) => String(url) === '/api/bookings'),
+    ).toHaveLength(1)
+  },
+)
 
 test('создаёт тип встречи на странице владельца и очищает форму', async () => {
   window.history.pushState({}, '', '/owner')

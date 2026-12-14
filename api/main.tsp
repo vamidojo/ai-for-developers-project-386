@@ -38,6 +38,9 @@ enum ApiErrorCode {
   VALIDATION_FAILED,
   MEETING_TYPE_ID_TAKEN,
   MEETING_TYPE_NOT_FOUND,
+  OUTSIDE_BOOKING_WINDOW,
+  INVALID_SLOT,
+  SLOT_TAKEN,
   INTERNAL_ERROR,
 }
 
@@ -84,6 +87,43 @@ model Availability {
 
   @doc("Даты окна бронирования в порядке возрастания.")
   days: AvailabilityDay[];
+}
+
+model BookingRequest {
+  @doc("ID выбранного типа встречи.")
+  @minLength(1)
+  @maxLength(64)
+  @pattern("^[a-z0-9]+(?:-[a-z0-9]+)*$")
+  meetingTypeId: string;
+
+  @doc("Начало выбранного слота в UTC с точностью до секунды.")
+  @format("date-time")
+  @pattern("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
+  startsAt: string;
+
+  @doc("Имя гостя после очистки должно содержать от 1 до 120 символов.")
+  @minLength(1)
+  @maxLength(120)
+  @pattern(".*\\S.*")
+  guestName: string;
+}
+
+model BookingConfirmation {
+  @doc("UUID v4 созданной записи.")
+  @format("uuid")
+  id: string;
+
+  @doc("ID типа встречи.")
+  meetingTypeId: string;
+
+  @doc("Название типа встречи.")
+  meetingTypeTitle: string;
+
+  @doc("Начало записи в UTC.")
+  startsAt: utcDateTime;
+
+  @doc("Конец записи в UTC.")
+  endsAt: utcDateTime;
 }
 
 @doc("Проверка того, что приложение поднято и отвечает.")
@@ -138,5 +178,29 @@ op getMeetingTypeSlots(
   @body body: ApiError;
 } | {
   @statusCode statusCode: 422;
+  @body body: ApiError;
+};
+
+@doc("Создание записи на выбранный свободный слот.")
+@route("/bookings")
+@post
+@operationId("createBooking")
+op createBooking(@doc("Данные выбранного типа, слота и гостя.") @body body: BookingRequest): {
+  @statusCode statusCode: 201;
+  @body body: BookingConfirmation;
+} | {
+  @statusCode statusCode: 400;
+  @body body: ApiError;
+} | {
+  @statusCode statusCode: 404;
+  @body body: ApiError;
+} | {
+  @statusCode statusCode: 409;
+  @body body: ApiError;
+} | {
+  @statusCode statusCode: 422;
+  @body body: ApiError;
+} | {
+  @statusCode statusCode: 500;
   @body body: ApiError;
 };

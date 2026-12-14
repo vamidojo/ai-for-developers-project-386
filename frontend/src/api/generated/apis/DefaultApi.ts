@@ -24,6 +24,16 @@ import {
     AvailabilityToJSON,
 } from '../models/Availability';
 import {
+    type BookingConfirmation,
+    BookingConfirmationFromJSON,
+    BookingConfirmationToJSON,
+} from '../models/BookingConfirmation';
+import {
+    type BookingRequest,
+    BookingRequestFromJSON,
+    BookingRequestToJSON,
+} from '../models/BookingRequest';
+import {
     type HealthStatus,
     HealthStatusFromJSON,
     HealthStatusToJSON,
@@ -33,6 +43,13 @@ import {
     MeetingTypeFromJSON,
     MeetingTypeToJSON,
 } from '../models/MeetingType';
+
+export interface CreateBookingRequest {
+    /**
+     * Данные выбранного типа, слота и гостя.
+     */
+    bookingRequest: BookingRequest;
+}
 
 export interface CreateMeetingTypeRequest {
     /**
@@ -52,6 +69,53 @@ export interface GetMeetingTypeSlotsRequest {
  * 
  */
 export class DefaultApi extends runtime.BaseAPI {
+
+    /**
+     * Creates request options for createBooking without sending the request
+     */
+    async createBookingRequestOpts(requestParameters: CreateBookingRequest): Promise<runtime.RequestOpts> {
+        if (requestParameters['bookingRequest'] == null) {
+            throw new runtime.RequiredError(
+                'bookingRequest',
+                'Required parameter "bookingRequest" was null or undefined when calling createBooking().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+
+        let urlPath = `/bookings`;
+
+        return {
+            path: urlPath,
+            method: 'POST',
+            headers: headerParameters,
+            query: queryParameters,
+            body: BookingRequestToJSON(requestParameters['bookingRequest']),
+        };
+    }
+
+    /**
+     * Создание записи на выбранный свободный слот.
+     */
+    async createBookingRaw(requestParameters: CreateBookingRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<BookingConfirmation>> {
+        const requestOptions = await this.createBookingRequestOpts(requestParameters);
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => BookingConfirmationFromJSON(jsonValue));
+    }
+
+    /**
+     * Создание записи на выбранный свободный слот.
+     */
+    async createBooking(requestParameters: CreateBookingRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<BookingConfirmation> {
+        const response = await this.createBookingRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
 
     /**
      * Creates request options for createMeetingType without sending the request

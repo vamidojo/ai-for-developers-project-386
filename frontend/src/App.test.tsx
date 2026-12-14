@@ -11,35 +11,38 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  window.history.replaceState({}, '', '/')
 })
 
-test('рендерит заголовок страницы', async () => {
-  fetchMock.mockResolvedValue(Response.json({ status: 'ok' }))
-
+test('отображает главную страницу без запроса к backend', () => {
   render(<App />)
 
   expect(
     screen.getByRole('heading', { level: 1, name: 'Календарь звонков' }),
   ).toBeInTheDocument()
-  await screen.findByText('Статус бекенда: ok')
+  expect(
+    screen.getByText('Сервис помогает записаться на встречу без регистрации.'),
+  ).toBeInTheDocument()
+  expect(screen.queryByText(/Статус бекенда/)).not.toBeInTheDocument()
+  expect(fetchMock).not.toHaveBeenCalled()
 })
 
-test('показывает статус бекенда, полученный через SDK', async () => {
-  fetchMock.mockResolvedValue(Response.json({ status: 'ok' }))
-
+test('предлагает перейти к записи на отдельную страницу', () => {
   render(<App />)
 
-  expect(await screen.findByText('Статус бекенда: ok')).toBeInTheDocument()
-  expect(fetchMock).toHaveBeenCalledTimes(1)
-  expect(String(fetchMock.mock.calls[0][0])).toBe('/api/health')
+  expect(
+    screen.getByRole('link', { name: 'Перейти к записи' }),
+  ).toHaveAttribute('href', '/booking')
 })
 
-test('сообщает, что бекенд недоступен', async () => {
-  fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+test('показывает заглушку при открытии страницы записи', () => {
+  window.history.pushState({}, '', '/booking')
 
   render(<App />)
 
   expect(
-    await screen.findByText('Статус бекенда: недоступен'),
+    screen.getByRole('heading', { level: 1, name: 'Запись на встречу' }),
   ).toBeInTheDocument()
+  expect(screen.getByText('Запись пока недоступна.')).toBeInTheDocument()
+  expect(fetchMock).not.toHaveBeenCalled()
 })

@@ -4,7 +4,7 @@
 
 - `api/` — TypeSpec-контракт и его артефакты: `generated/openapi.yaml` и SDK в `frontend/src/api/generated/`.
 - `backend/` — FastAPI, точка создания приложения `backend.app:create_app`; код разделён на `api/`, `application/` и `storage/`.
-- `frontend/` — React-приложение на Vite; в режиме разработки Vite проксирует `/api` на backend.
+- `frontend/` — React-приложение на Vite; страницы находятся в `src/pages/`, сгенерированный API SDK — в `src/api/generated/`; в режиме разработки Vite проксирует `/api` на backend.
 - `scripts/check-generated.sh` — проверка генерации API, вызываемая задачей `gen:check`.
 
 ## Команды
@@ -17,7 +17,8 @@
 | `mise run dev` | Запустить backend на `:8000` и frontend на `:5173` как daemons. |
 | `mise daemons status` / `mise daemons stop` | Проверить состояние или остановить daemons. |
 | `mise run gen` | Сгенерировать OpenAPI и TypeScript SDK из TypeSpec. |
-| `mise run test` | Запустить тесты backend и frontend. |
+| `mise run test` | Запустить backend-, frontend- и Playwright E2E-тесты. |
+| `mise run test:e2e` | Запустить браузерный сценарий с настоящими FastAPI и Vite процессами. |
 | `mise run lint` | Проверить backend через Ruff, frontend через ESLint и Prettier. |
 | `mise run format` | Автоматически исправить форматирование backend и frontend. |
 | `mise run check` | Выполнить `gen:check`, lint, проверку типов, тесты и production-сборку. |
@@ -26,11 +27,13 @@
 
 ## Правила проекта
 
-- Источник истины для API — `api/main.tsp`. Не редактируйте вручную `api/generated/openapi.yaml` и `frontend/src/api/generated/`; после изменения контракта запустите `mise run gen` и включите полученные изменения в тот же набор изменений. `mise run check` выполняет `gen:check`.
+- Источник истины для API — `api/main.tsp`. `mise run gen` генерирует `api/generated/openapi.yaml` через TypeSpec и TypeScript SDK (`typescript-fetch`) в `frontend/src/api/generated/` из OpenAPI; версии генераторов закреплены lock-файлами. Не редактируйте эти артефакты вручную: после изменения контракта запускайте `mise run gen` и включайте оба пути в тот же набор изменений. `mise run check` выполняет `gen:check`, повторно генерирует артефакты и проверяет отсутствие расхождений; CI запускает эту проверку.
+- Все frontend-вызовы контрактного API выполняйте через сгенерированный SDK в `frontend/src/api/generated/`; не создавайте параллельный вручную написанный клиент.
+- Playwright E2E-сценарии должны запускать frontend и настоящий FastAPI backend. Не подменяйте запросы и ответы API бронирования.
 - Backend реализуется вручную по контракту; соответствие проверяется тестами Schemathesis (см. [ADR 0001](docs/adr/0001-hand-written-backend-against-contract.md)).
-- Используйте формат [Conventional Commits](https://www.conventionalcommits.org/), например `feat: add health endpoint` или `fix(api)!: change response contract`. Формат сообщения проверяет git-хук `commit-msg`.
+- Используйте формат [Conventional Commits](https://www.conventionalcommits.org/), например `feat: add health endpoint` или `fix(api)!: change response contract`. Формат сообщения проверяет git-хук `commit-msg`. Каждый коммит реализации должен содержать номер соответствующего GitHub Issue, например `feat(booking): implement slot reservation (#12)`.
 - Не изменяйте и не переименовывайте `.github/workflows/hexlet-check.yml`.
-- Сейчас реализован каркас без функций бронирования; не добавляйте бизнес-функциональность вне согласованного этапа. При реализации хранения бронирований соблюдайте ограничения по одному процессу и атомарности, описанные в [README](README.md#архитектурные-принципы).
+- Реализован MVP бронирования по согласованной спецификации; не добавляйте бизнес-функциональность вне согласованных этапов. При изменении хранения бронирований соблюдайте ограничения по одному процессу и атомарности, описанные в [README](README.md#архитектурные-принципы).
 
 ## Agent skills
 

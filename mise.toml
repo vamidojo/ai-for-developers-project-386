@@ -11,7 +11,7 @@ hk = "2.16.0"
 
 [tasks.install]
 description = "Установить зависимости всех частей проекта"
-run = ["uv sync --project backend --locked", "npm ci --prefix api", "npm ci --prefix frontend", "hk install --mise"]
+run = ["uv sync --project backend --locked", "npm ci --prefix api", "npm ci --prefix frontend", "npm --prefix frontend exec -- playwright install chromium", "hk install --mise"]
 
 [tasks.gen]
 description = "Сгенерировать openapi.yaml из TypeSpec и TypeScript-SDK из openapi.yaml"
@@ -68,9 +68,13 @@ run = "uv run --project backend --locked pytest"
 description = "Vitest: дымовой тест рендера"
 run = "npm test --prefix frontend"
 
+[tasks."test:e2e"]
+description = "Playwright: сквозной сценарий с реальным FastAPI"
+run = "npm run test:e2e --prefix frontend"
+
 [tasks.test]
 description = "Запустить все тесты"
-depends = ["test:backend", "test:frontend"]
+depends = ["test:backend", "test:frontend", "test:e2e"]
 
 [tasks.build]
 description = "Собрать фронтенд"

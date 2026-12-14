@@ -31,3 +31,17 @@
 - Используйте формат [Conventional Commits](https://www.conventionalcommits.org/), например `feat: add health endpoint` или `fix(api)!: change response contract`. Формат сообщения проверяет git-хук `commit-msg`.
 - Не изменяйте и не переименовывайте `.github/workflows/hexlet-check.yml`.
 - Сейчас реализован каркас без функций бронирования; не добавляйте бизнес-функциональность вне согласованного этапа. При реализации хранения бронирований соблюдайте ограничения по одному процессу и атомарности, описанные в [README](README.md#архитектурные-принципы).
+
+## Agent skills
+
+### Issue tracker
+
+Новые задачи ведутся в GitHub Issues репозитория `vamidojo/ai-for-developers-project-386`. См. [правила работы с трекером](docs/agents/issue-tracker.md).
+
+### Triage labels
+
+Используйте [стандартные метки Matt Pocock Skills](docs/agents/triage-labels.md).
+
+### Domain docs
+
+Один доменный контекст: `GLOSSARY.md` в корне и решения в `docs/adr/`. См. [правила работы с доменной документацией](docs/agents/domain.md).

@@ -1,5 +1,9 @@
 .git
 .junie
+.codex
+.claude
+.opencode
+.render
 **/.DS_Store
 **/.env
 **/.env.*
@@ -8,6 +12,12 @@
 **/*.pem
 **/*.p12
 **/*.pfx
+**/*.token
+**/*.secret
+**/*.secrets
+**/*.credentials
+**/*.p8
+**/.secrets
 **/credentials*
 **/secrets*
 **/node_modules

@@ -34,3 +34,9 @@ jobs:
 
       - name: Check
         run: mise run check
+
+      - name: Build Docker image
+        run: docker build --tag call-calendar:ci .
+
+      - name: Smoke-test Docker image
+        run: bash scripts/docker-smoke.sh call-calendar:ci

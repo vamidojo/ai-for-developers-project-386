@@ -11,7 +11,7 @@ hk = "2.16.0"
 
 [tasks.install]
 description = "Установить зависимости всех частей проекта"
-run = ["uv sync --project backend --locked", "npm ci --prefix api", "npm ci --prefix frontend", "hk install --mise"]
+run = ["uv sync --project backend --locked", "npm ci --prefix api", "npm ci --prefix frontend", "npm --prefix frontend exec -- playwright install chromium", "hk install --mise"]
 
 [tasks.gen]
 description = "Сгенерировать openapi.yaml из TypeSpec и TypeScript-SDK из openapi.yaml"

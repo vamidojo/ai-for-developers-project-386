@@ -18,6 +18,7 @@
 | `mise daemons status` / `mise daemons stop` | Проверить состояние или остановить daemons. |
 | `mise run gen` | Сгенерировать OpenAPI и TypeScript SDK из TypeSpec. |
 | `mise run test` | Запустить backend-, frontend- и Playwright E2E-тесты. |
+| `mise run test:e2e` | Запустить браузерный сценарий с настоящими FastAPI и Vite процессами. |
 | `mise run lint` | Проверить backend через Ruff, frontend через ESLint и Prettier. |
 | `mise run format` | Автоматически исправить форматирование backend и frontend. |
 | `mise run check` | Выполнить `gen:check`, lint, проверку типов, тесты и production-сборку. |
@@ -32,7 +33,7 @@
 - Backend реализуется вручную по контракту; соответствие проверяется тестами Schemathesis (см. [ADR 0001](docs/adr/0001-hand-written-backend-against-contract.md)).
 - Используйте формат [Conventional Commits](https://www.conventionalcommits.org/), например `feat: add health endpoint` или `fix(api)!: change response contract`. Формат сообщения проверяет git-хук `commit-msg`. Каждый коммит реализации должен содержать номер соответствующего GitHub Issue, например `feat(booking): implement slot reservation (#12)`.
 - Не изменяйте и не переименовывайте `.github/workflows/hexlet-check.yml`.
-- Сейчас реализован каркас без функций бронирования; не добавляйте бизнес-функциональность вне согласованного этапа. При реализации хранения бронирований соблюдайте ограничения по одному процессу и атомарности, описанные в [README](README.md#архитектурные-принципы).
+- Реализован MVP бронирования по согласованной спецификации; не добавляйте бизнес-функциональность вне согласованных этапов. При изменении хранения бронирований соблюдайте ограничения по одному процессу и атомарности, описанные в [README](README.md#архитектурные-принципы).
 
 ## Agent skills
 

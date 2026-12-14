@@ -22,6 +22,9 @@
 | `mise run lint` | Проверить backend через Ruff, frontend через ESLint и Prettier. |
 | `mise run format` | Автоматически исправить форматирование backend и frontend. |
 | `mise run check` | Выполнить `gen:check`, lint, проверку типов, тесты и production-сборку. |
+| `docker build -t call-calendar:local .` | Собрать production-образ из корня репозитория. |
+| `docker run --rm -p 10000:10000 call-calendar:local` | Запустить приложение на порту `10000`; для другого порта задайте `PORT` и сопоставьте такой же порт. |
+| `bash scripts/docker-smoke.sh call-calendar:local` | Проверить образ на порту по умолчанию и на `18080`, страницы, API и ответы 404. |
 
 Перед завершением работы обязательно запустите `mise run check`.
 

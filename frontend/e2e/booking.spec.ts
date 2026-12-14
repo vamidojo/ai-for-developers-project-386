@@ -94,10 +94,17 @@ test('owner creates a meeting type and guest books it through the real API', asy
   )
   expect(bookingRequests).toHaveLength(1)
 
+  const conflictingResponse = await page.request.post(
+    new URL('/api/bookings', page.url()).toString(),
+    { data: JSON.parse(bookingRequests[0] ?? '{}') },
+  )
+  expect(conflictingResponse.status()).toBe(409)
+
   await ownerPage.getByRole('button', { name: 'Обновить встречи' }).click()
   const meeting = ownerPage
     .getByRole('listitem')
     .filter({ hasText: 'Ada Browser' })
+  await expect(meeting).toHaveCount(1)
   await expect(meeting).toContainText('Разговор с командой')
   await expect(meeting).toContainText('09:00–09:20 (время Берлина)')
 })

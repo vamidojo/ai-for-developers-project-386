@@ -28,7 +28,7 @@
 
 - Источник истины для API — `api/main.tsp`. Не редактируйте вручную `api/generated/openapi.yaml` и `frontend/src/api/generated/`; после изменения контракта запустите `mise run gen` и включите полученные изменения в тот же набор изменений. `mise run check` выполняет `gen:check`.
 - Backend реализуется вручную по контракту; соответствие проверяется тестами Schemathesis (см. [ADR 0001](docs/adr/0001-hand-written-backend-against-contract.md)).
-- Используйте формат [Conventional Commits](https://www.conventionalcommits.org/), например `feat: add health endpoint` или `fix(api)!: change response contract`. Формат сообщения проверяет git-хук `commit-msg`.
+- Используйте формат [Conventional Commits](https://www.conventionalcommits.org/), например `feat: add health endpoint` или `fix(api)!: change response contract`. Формат сообщения проверяет git-хук `commit-msg`. Каждый коммит реализации должен содержать номер соответствующего GitHub Issue, например `feat(booking): implement slot reservation (#12)`.
 - Не изменяйте и не переименовывайте `.github/workflows/hexlet-check.yml`.
 - Сейчас реализован каркас без функций бронирования; не добавляйте бизнес-функциональность вне согласованного этапа. При реализации хранения бронирований соблюдайте ограничения по одному процессу и атомарности, описанные в [README](README.md#архитектурные-принципы).
 

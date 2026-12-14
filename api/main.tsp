@@ -126,6 +126,30 @@ model BookingConfirmation {
   endsAt: utcDateTime;
 }
 
+model UpcomingMeeting {
+  @doc("UUID v4 бронирования.")
+  @format("uuid")
+  id: string;
+
+  @doc("ID типа встречи.")
+  meetingTypeId: string;
+
+  @doc("Название типа встречи.")
+  meetingTypeTitle: string;
+
+  @doc("Имя гостя после очистки.")
+  @minLength(1)
+  @maxLength(120)
+  @pattern(".*\\S.*")
+  guestName: string;
+
+  @doc("Начало встречи в UTC.")
+  startsAt: utcDateTime;
+
+  @doc("Конец встречи в UTC.")
+  endsAt: utcDateTime;
+}
+
 @doc("Проверка того, что приложение поднято и отвечает.")
 @route("/health")
 @get
@@ -200,6 +224,18 @@ op createBooking(@doc("Данные выбранного типа, слота и
 } | {
   @statusCode statusCode: 422;
   @body body: ApiError;
+} | {
+  @statusCode statusCode: 500;
+  @body body: ApiError;
+};
+
+@doc("Ближайшие встречи владельца в хронологическом порядке.")
+@route("/owner/upcoming-meetings")
+@get
+@operationId("getOwnerUpcomingMeetings")
+op getOwnerUpcomingMeetings(): {
+  @statusCode statusCode: 200;
+  @body body: UpcomingMeeting[];
 } | {
   @statusCode statusCode: 500;
   @body body: ApiError;

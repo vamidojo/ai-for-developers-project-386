@@ -136,3 +136,26 @@ class BookingConfirmation(BaseModel):
     @field_serializer("starts_at", "ends_at")
     def serialize_utc_as_z(self, value: datetime) -> str:
         return value.isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+class UpcomingMeeting(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: UUID
+    meeting_type_id: str = Field(alias="meetingTypeId")
+    meeting_type_title: str = Field(alias="meetingTypeTitle")
+    guest_name: str = Field(alias="guestName")
+    starts_at: datetime = Field(alias="startsAt")
+    ends_at: datetime = Field(alias="endsAt")
+
+    @field_validator("starts_at", "ends_at")
+    @classmethod
+    def require_utc(cls, value: datetime) -> datetime:
+        offset = value.utcoffset()
+        if offset is None or offset.total_seconds() != 0:
+            raise ValueError("Upcoming meeting timestamps must be in UTC")
+        return value
+
+    @field_serializer("starts_at", "ends_at")
+    def serialize_utc_as_z(self, value: datetime) -> str:
+        return value.isoformat(timespec="seconds").replace("+00:00", "Z")

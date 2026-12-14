@@ -43,6 +43,11 @@ import {
     MeetingTypeFromJSON,
     MeetingTypeToJSON,
 } from '../models/MeetingType';
+import {
+    type UpcomingMeeting,
+    UpcomingMeetingFromJSON,
+    UpcomingMeetingToJSON,
+} from '../models/UpcomingMeeting';
 
 export interface CreateBookingRequest {
     /**
@@ -280,6 +285,43 @@ export class DefaultApi extends runtime.BaseAPI {
      */
     async getMeetingTypes(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<MeetingType>> {
         const response = await this.getMeetingTypesRaw(initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * Creates request options for getOwnerUpcomingMeetings without sending the request
+     */
+    async getOwnerUpcomingMeetingsRequestOpts(): Promise<runtime.RequestOpts> {
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/owner/upcoming-meetings`;
+
+        return {
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        };
+    }
+
+    /**
+     * Ближайшие встречи владельца в хронологическом порядке.
+     */
+    async getOwnerUpcomingMeetingsRaw(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<Array<UpcomingMeeting>>> {
+        const requestOptions = await this.getOwnerUpcomingMeetingsRequestOpts();
+        const response = await this.request(requestOptions, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(UpcomingMeetingFromJSON));
+    }
+
+    /**
+     * Ближайшие встречи владельца в хронологическом порядке.
+     */
+    async getOwnerUpcomingMeetings(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<Array<UpcomingMeeting>> {
+        const response = await this.getOwnerUpcomingMeetingsRaw(initOverrides);
         return await response.value();
     }
 

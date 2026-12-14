@@ -117,6 +117,28 @@ test('создаёт запись через сгенерированный API-
   })
 })
 
+test('получает ближайшие встречи владельца через SDK', async () => {
+  const upcomingMeetings = [
+    {
+      id: '550e8400-e29b-41d4-a716-446655440000',
+      meetingTypeId: 'intro-call',
+      meetingTypeTitle: 'Знакомство',
+      guestName: 'Ada Lovelace',
+      startsAt: '2026-03-30T07:00:00Z',
+      endsAt: '2026-03-30T07:20:00Z',
+    },
+  ]
+  fetchMock.mockResolvedValue(Response.json(upcomingMeetings))
+
+  await expect(api.getOwnerUpcomingMeetings()).resolves.toEqual(
+    upcomingMeetings,
+  )
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+  expect(String(fetchMock.mock.calls[0][0])).toBe(
+    '/api/owner/upcoming-meetings',
+  )
+})
+
 test('передаёт ошибку при недоступности health endpoint', async () => {
   fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
 

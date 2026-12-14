@@ -44,6 +44,14 @@ function formatBerlinTime(timestamp: string): string {
   }).format(new Date(timestamp))
 }
 
+function formatBerlinDateTime(timestamp: string): string {
+  return new Intl.DateTimeFormat('ru-RU', {
+    timeZone: 'Europe/Berlin',
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(timestamp))
+}
+
 function formatSlot(slot: AvailabilitySlot): string {
   return `${formatBerlinTime(slot.startsAt)}–${formatBerlinTime(slot.endsAt)}`
 }
@@ -355,6 +363,17 @@ function OwnerPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [created, setCreated] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const {
+    data: upcomingMeetings = [],
+    isError: isUpcomingMeetingsError,
+    isFetching: isUpcomingMeetingsFetching,
+    isPending: isUpcomingMeetingsPending,
+    refetch: refetchUpcomingMeetings,
+  } = useQuery({
+    queryKey: ['ownerUpcomingMeetings'],
+    queryFn: () => api.getOwnerUpcomingMeetings(),
+    retry: false,
+  })
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -414,6 +433,60 @@ function OwnerPage() {
   return (
     <>
       <Title order={1}>Панель владельца</Title>
+      <section aria-labelledby="upcoming-meetings-title">
+        <Title id="upcoming-meetings-title" order={2} mt="md">
+          Ближайшие встречи
+        </Title>
+        <Button
+          mt="md"
+          disabled={isUpcomingMeetingsFetching}
+          onClick={() => void refetchUpcomingMeetings()}
+        >
+          Обновить встречи
+        </Button>
+        {isUpcomingMeetingsPending && (
+          <Text mt="md" role="status">
+            Загружаем ближайшие встречи…
+          </Text>
+        )}
+        {!isUpcomingMeetingsPending && isUpcomingMeetingsFetching && (
+          <Text mt="md" role="status">
+            Обновляем встречи…
+          </Text>
+        )}
+        {isUpcomingMeetingsError && (
+          <>
+            <Text mt="md" role="alert">
+              Не удалось загрузить ближайшие встречи.
+            </Text>
+            <Button
+              mt="md"
+              disabled={isUpcomingMeetingsFetching}
+              onClick={() => void refetchUpcomingMeetings()}
+            >
+              Повторить загрузку встреч
+            </Button>
+          </>
+        )}
+        {!isUpcomingMeetingsPending &&
+          !isUpcomingMeetingsError &&
+          upcomingMeetings.length === 0 && (
+            <Text mt="md">Ближайших встреч пока нет.</Text>
+          )}
+        {!isUpcomingMeetingsPending && upcomingMeetings.length > 0 && (
+          <ul aria-label="Ближайшие встречи">
+            {upcomingMeetings.map((meeting) => (
+              <li key={meeting.id}>
+                <Text>{meeting.meetingTypeTitle}</Text>
+                <Text>{meeting.guestName}</Text>
+                <time dateTime={meeting.startsAt}>
+                  {formatBerlinDateTime(meeting.startsAt)}
+                </time>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       <Title order={2} mt="md">
         Новый тип встречи
       </Title>
